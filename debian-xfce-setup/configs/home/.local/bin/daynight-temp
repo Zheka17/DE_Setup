@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# Usage: daynight-temp [day|evening|night|auto]
+MODE="${1:-auto}"
+
+if [[ "$MODE" == "auto" ]]; then
+  HOUR=$(date +%-H)
+  if (( HOUR >= 7 && HOUR < 18 )); then
+    MODE="day"
+  elif (( HOUR >= 18 && HOUR < 21 )); then
+    MODE="evening"
+  else
+    MODE="night"
+  fi
+fi
+
+case "$MODE" in
+  day)     exec xsct 5900 ;;
+  evening) exec xsct 4500 0.9 ;;
+  night)   exec xsct 1900 0.8 ;;
+  reset)   exec xsct 0 ;;
+  *)       echo "Usage: $0 {day|evening|night|auto|reset}"; exit 1 ;;
+esac

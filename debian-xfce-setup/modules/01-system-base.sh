@@ -1,0 +1,302 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+if [[ "$EUID" -ne 0 ]]; then
+  echo "Error: Run as root (sudo bash $0)" >&2
+  exit 1
+fi
+
+# ---------------------------------------------------------------------------
+# APT sources: keep the mirror chosen by the installer, but rewrite it in
+# deb822 format and follow Debian testing.  Handles all three layouts a
+# Debian installer can leave behind:
+#   - classic /etc/apt/sources.list
+#   - deb822 /etc/apt/sources.list.d/*.sources with direct URIs
+#   - deb822 with apt's mirror+file:/etc/apt/mirrors/*.list indirection
+# ---------------------------------------------------------------------------
+echo "==> [01] Converting installer APT sources to deb822 (testing)..."
+
+APT_SOURCES_DIR=/etc/apt/sources.list.d
+APT_MIRROR=""
+APT_SECURITY_MIRROR=""
+
+mirror_from_list_file() {
+  local list=$1
+  [[ -r "$list" ]] || return 1
+  awk '!/^[[:space:]]*(#|$)/ { print $1; exit }' "$list"
+}
+
+add_source_uri() {
+  local uri=$1
+  [[ -n "$uri" ]] || return 0
+  if [[ "$uri" == cdrom:* ]]; then
+    return 0
+  fi
+  if [[ "$uri" =~ ^mirror\+file:(//)?(.+)$ ]]; then
+    uri=$(mirror_from_list_file "${BASH_REMATCH[2]}") || return 0
+    [[ -n "$uri" ]] || return 0
+  fi
+  uri=${uri%/}
+  if [[ "$uri" == *security.debian.org* || "$uri" == */debian-security ]]; then
+    [[ -n "$APT_SECURITY_MIRROR" ]] || APT_SECURITY_MIRROR=$uri
+  else
+    [[ -n "$APT_MIRROR" ]] || APT_MIRROR=$uri
+  fi
+}
+
+deb_uris_from_list_file() {
+  awk '
+    $1 == "deb" || $1 == "deb-src" {
+      skip = 0
+      for (i = 2; i <= NF; i++) {
+        if (skip) {
+          if ($i ~ /\]$/) skip = 0
+          continue
+        }
+        if ($i ~ /^\[/) {
+          if ($i !~ /\]$/) skip = 1
+          continue
+        }
+        print $i
+        next
+      }
+    }
+  ' "$1"
+}
+
+deb_uris_from_sources_file() {
+  awk '
+    /^[[:space:]]*URIs:/ {
+      sub(/^[[:space:]]*URIs:[[:space:]]*/, "")
+      n = split($0, uri, /[[:space:]]+/)
+      for (i = 1; i <= n; i++)
+        if (uri[i] != "")
+          print uri[i]
+    }
+  ' "$1"
+}
+
+is_debian_sources_file() {
+  local file=$1
+  if [[ $(basename "$file") == debian*.sources ]]; then
+    return 0
+  fi
+  grep -qE '^[[:space:]]*(Signed-By:.*debian-archive-keyring\.gpg|URIs:.*(mirror\+file:|deb\.debian\.org|security\.debian\.org))' "$file"
+}
+
+if [[ -f /etc/apt/sources.list ]]; then
+  while IFS= read -r uri; do
+    add_source_uri "$uri"
+  done < <(deb_uris_from_list_file /etc/apt/sources.list)
+fi
+
+shopt -s nullglob
+for srcfile in "$APT_SOURCES_DIR"/*.sources; do
+  if is_debian_sources_file "$srcfile"; then
+    while IFS= read -r uri; do
+      add_source_uri "$uri"
+    done < <(deb_uris_from_sources_file "$srcfile")
+  fi
+done
+shopt -u nullglob
+
+APT_MIRROR=${APT_MIRROR:-http://deb.debian.org/debian}
+APT_SECURITY_MIRROR=${APT_SECURITY_MIRROR:-http://security.debian.org/debian-security}
+APT_MIRROR=${APT_MIRROR%/}
+APT_SECURITY_MIRROR=${APT_SECURITY_MIRROR%/}
+
+echo "    Mirror:   $APT_MIRROR"
+echo "    Security: $APT_SECURITY_MIRROR"
+
+# Keep a timestamped copy of the installer configuration, then remove only
+# the Debian archive entries so third-party repositories are not clobbered.
+BACKUP_DIR="/etc/apt/sources.backup.$(date +%Y%m%d-%H%M%S)"
+install -d -m 700 "$BACKUP_DIR"
+if [[ -f /etc/apt/sources.list ]]; then
+  cp -a /etc/apt/sources.list "$BACKUP_DIR/"
+fi
+shopt -s nullglob
+for srcfile in "$APT_SOURCES_DIR"/*; do
+  if [[ -f "$srcfile" ]]; then
+    cp -a "$srcfile" "$BACKUP_DIR/"
+  fi
+done
+shopt -u nullglob
+
+rm -f /etc/apt/sources.list
+shopt -s nullglob
+for srcfile in "$APT_SOURCES_DIR"/*.sources; do
+  if is_debian_sources_file "$srcfile"; then
+    rm -f "$srcfile"
+  fi
+done
+for srcfile in "$APT_SOURCES_DIR"/*.list; do
+  if grep -qE '^[[:space:]]*deb(-src)?[[:space:]]+[^[:space:]]*(debian\.org|debian-security)' "$srcfile"; then
+    rm -f "$srcfile"
+  fi
+done
+shopt -u nullglob
+
+install -d -m 0755 "$APT_SOURCES_DIR"
+cat > "$APT_SOURCES_DIR/debian.sources" <<EOF
+# Managed by debian-xfce-setup.  The installer mirror is preserved and the
+# suites follow Debian testing (forky) instead of a fixed codename.
+# testing-updates is intentionally omitted: it is normally empty, and updates
+# migrate into testing directly.
+Types: deb
+URIs: ${APT_MIRROR}
+Suites: testing
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+EOF
+chmod 0644 "$APT_SOURCES_DIR/debian.sources"
+echo "    Backup:   $BACKUP_DIR"
+
+apt-get update
+DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
+DEBIAN_FRONTEND=noninteractive apt-get install -y $(read_pkg_list "$SCRIPT_DIR/packages/base.list")
+
+echo "==> [01] Generating locales (en_US, ru_RU, uk_UA)..."
+sed -i -E 's/^# *(en_US\.UTF-8|ru_RU\.UTF-8|uk_UA\.UTF-8)/\1/' /etc/locale.gen
+locale-gen
+update-locale LANG=en_US.UTF-8
+
+# --- Configuration Variables ---
+SWAPFILE_PATH="/swapfile"
+SWAPFILE_SIZE_GB=6        # Static 6GB for reliable 4GB RAM hibernation
+DISK_SWAP_PRIORITY=-2
+TMPFS_SIZE="512M"
+
+GRUB_EXTRA_ARGS="mitigations=off zswap.enabled=0"
+
+echo "==> [01] Configuring disk swap and detecting the hibernation target..."
+RESUME_UUID=""
+RESUME_OFFSET=""
+
+# Check if a swap partition or file already exists in /etc/fstab
+EXISTING_SWAP=$(awk '$1 !~ /^#/ && $3 == "swap" {print $1; exit}' /etc/fstab)
+
+if [[ -n "${EXISTING_SWAP}" ]]; then
+    echo "    Found existing swap in /etc/fstab: ${EXISTING_SWAP}"
+    sed -i -E "/^[[:space:]]*[^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+swap[[:space:]]+/ { /(^|[[:space:],])pri=/! s/^([[:space:]]*[^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+swap[[:space:]]+[^[:space:]]+)/\1,pri=${DISK_SWAP_PRIORITY}/ }" /etc/fstab
+
+    case "${EXISTING_SWAP}" in
+        UUID=*)
+            RESUME_UUID="${EXISTING_SWAP#UUID=}"
+            ;;
+        LABEL=*)
+            RESUME_UUID=$(blkid -L "${EXISTING_SWAP#LABEL=}" -s UUID -o value) || true
+            ;;
+        PARTUUID=*)
+            RESUME_UUID=$(blkid -t PARTUUID="${EXISTING_SWAP#PARTUUID=}" -s UUID -o value) || true
+            ;;
+        *)
+            if [[ -b "${EXISTING_SWAP}" ]]; then
+                RESUME_UUID=$(blkid -s UUID -o value "${EXISTING_SWAP}") || true
+            elif [[ -f "${EXISTING_SWAP}" ]]; then
+                RESUME_UUID=$(findmnt -no UUID -T "${EXISTING_SWAP}") || true
+                RESUME_OFFSET=$(filefrag -v "${EXISTING_SWAP}" | awk '$1=="0:" {print substr($4, 1, length($4)-2)}') || true
+            fi
+            ;;
+    esac
+else
+    echo "    No disk swap found. Creating static ${SWAPFILE_SIZE_GB}G ${SWAPFILE_PATH}..."
+    if [[ ! -f "${SWAPFILE_PATH}" ]]; then
+        dd if=/dev/zero of="${SWAPFILE_PATH}" bs=1G count="${SWAPFILE_SIZE_GB}" status=progress
+        chmod 0600 "${SWAPFILE_PATH}"
+        mkswap "${SWAPFILE_PATH}"
+    fi
+    if ! grep -q "^${SWAPFILE_PATH}[[:space:]]" /proc/swaps; then
+        swapon "${SWAPFILE_PATH}"
+    fi
+    echo "${SWAPFILE_PATH}  none  swap  sw,pri=${DISK_SWAP_PRIORITY}  0  0" >> /etc/fstab
+
+    RESUME_UUID=$(findmnt -no UUID -T "${SWAPFILE_PATH}") || true
+    RESUME_OFFSET=$(filefrag -v "${SWAPFILE_PATH}" | awk '$1=="0:" {print substr($4, 1, length($4)-2)}') || true
+fi
+
+echo "==> [01] Wiring up hibernation (initramfs + GRUB)..."
+if [[ -n "${RESUME_UUID}" ]]; then
+    install -d /etc/initramfs-tools/conf.d
+    echo "RESUME=UUID=${RESUME_UUID}" > /etc/initramfs-tools/conf.d/resume
+
+    GRUB_ADD="${GRUB_EXTRA_ARGS} resume=UUID=${RESUME_UUID}"
+    if [[ -n "${RESUME_OFFSET}" ]]; then
+        GRUB_ADD="${GRUB_ADD} resume_offset=${RESUME_OFFSET}"
+    fi
+
+    if [[ -f /etc/default/grub ]]; then
+        # Strip parameters this script owns, then append the current values.
+        # This keeps re-runs from accumulating duplicate/stale arguments.
+        GRUB_CMDLINE=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)".*/\1/p' /etc/default/grub)
+        GRUB_CMDLINE=$(printf '%s\n' "${GRUB_CMDLINE}" | sed -E 's/[[:space:]]*(mitigations=[^[:space:]]*|zswap\.enabled=[^[:space:]]*|resume=[^[:space:]]*|resume_offset=[0-9]+)//g; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g')
+        NEW_CMDLINE="${GRUB_CMDLINE:+${GRUB_CMDLINE} }${GRUB_ADD}"
+
+        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+            sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"${NEW_CMDLINE}\"|" /etc/default/grub
+        else
+            printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "${NEW_CMDLINE}" >> /etc/default/grub
+        fi
+    else
+        echo "    Warning: /etc/default/grub not found; skipping kernel cmdline update." >&2
+    fi
+
+    update-initramfs -u -k all
+    update-grub
+else
+    echo "    Warning: Could not determine swap UUID for hibernation." >&2
+fi
+
+echo "==> [01] Capping /tmp tmpfs (${TMPFS_SIZE}, noatime)..."
+
+sed -i '\|[[:space:]]/tmp[[:space:]]|d' /etc/fstab
+echo "tmpfs  /tmp  tmpfs  rw,nosuid,nodev,noatime,mode=1777,size=${TMPFS_SIZE}  0  0" >> /etc/fstab
+
+if [[ "$(findmnt -no FSTYPE --target /tmp)" == "tmpfs" ]]; then
+    mount -o "remount,size=${TMPFS_SIZE},noatime,nosuid,nodev" /tmp
+else
+    echo "    /tmp is currently on $(findmnt -no FSTYPE --target /tmp); the tmpfs mount takes effect after reboot."
+fi
+
+echo "==> [01] Installing zram, sysctl, and service configuration..."
+install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/zram-generator.conf" /etc/systemd/zram-generator.conf
+install -Dm644 "$SCRIPT_DIR/configs/etc/sysctl.d/99-workstation.conf" /etc/sysctl.d/99-workstation.conf
+sysctl --system >/dev/null
+
+# fstrim.timer (util-linux) and earlyoom are already enabled by their packages.
+systemctl daemon-reload
+systemctl start systemd-zram-setup@zram0.service || true
+
+echo "==> [01] Optimizing fstab mount options & auto-mounting LABEL=DATA..."
+# Switch relatime/defaults on root to include noatime safely (keeps ext4 default data=ordered)
+cp /etc/fstab "/etc/fstab.bak.$(date +%s)"
+sed -i -E '/^[^#][^[:space:]]*[[:space:]]+\/[[:space:]]+ext4[[:space:]]+/ { /(^|[[:space:],])noatime([,[:space:]]|$)/! s/^([^[:space:]]+[[:space:]]+\/[[:space:]]+ext4[[:space:]]+[^[:space:]]+)/\1,noatime/ }' /etc/fstab
+
+if blkid -L DATA >/dev/null 2>&1; then
+  MOUNT_OPTS="defaults,noatime,nofail,x-systemd.device-timeout=5s"
+  MOUNT_POINT="$TARGET_HOME/DATA"
+  install -d -o "$TARGET_USER" -g "$TARGET_USER" "$MOUNT_POINT"
+
+  DATA_CONFIGURED=0
+  if awk -v mp="$MOUNT_POINT" '$1 == "LABEL=DATA" && $2 == mp { found = 1 } END { exit !found }' /etc/fstab; then
+    DATA_CONFIGURED=1
+  elif grep -q '^[[:space:]]*LABEL=DATA[[:space:]]' /etc/fstab; then
+    echo "    Warning: LABEL=DATA is already configured for another mountpoint; leaving /etc/fstab alone." >&2
+  else
+    DATA_FSTYPE=$(blkid -o value -s TYPE -L DATA) || DATA_FSTYPE=ext4
+    printf 'LABEL=DATA  %s  %s  %s  0  2\n' "$MOUNT_POINT" "${DATA_FSTYPE:-ext4}" "$MOUNT_OPTS" >> /etc/fstab
+    DATA_CONFIGURED=1
+  fi
+
+  if (( DATA_CONFIGURED )); then
+    if ! mountpoint -q "$MOUNT_POINT"; then
+      mount "$MOUNT_POINT"
+    fi
+    chown "$TARGET_USER:$TARGET_USER" "$MOUNT_POINT" || true
+  fi
+else
+  echo "    Note: No partition with LABEL=DATA found yet. Label it later with 'e2label /dev/sdXY DATA'."
+fi
+
+echo "    GRUB cmdline: $(grep '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub || true)"
+echo "    Reboot once to activate hibernation; test with: sudo systemctl hibernate"

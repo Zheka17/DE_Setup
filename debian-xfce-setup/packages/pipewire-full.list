@@ -1,0 +1,11 @@
+pipewire
+pipewire-audio
+pipewire-pulse
+pipewire-alsa
+pipewire-jack
+wireplumber
+libspa-0.2-modules
+libspa-0.2-bluetooth
+pavucontrol
+qpwgraph
+alsa-utils

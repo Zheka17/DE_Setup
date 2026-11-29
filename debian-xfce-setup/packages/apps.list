@@ -1,0 +1,25 @@
+# File managers & archives
+xfe
+gnome-commander
+file-roller
+xarchiver
+p7zip-full
+unzip
+
+# System & Disks
+gparted
+gnome-disk-utility
+gnome-system-monitor
+
+# Remote & Transfer
+remmina
+remmina-plugin-rdp
+#remmina-plugin-vnc
+remmina-plugin-secret
+filezilla
+
+# Docs & Media
+atril
+mpv
+mousepad
+ristretto

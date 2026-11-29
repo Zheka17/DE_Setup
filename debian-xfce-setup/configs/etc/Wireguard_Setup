@@ -1,0 +1,41 @@
+6. Hetzner Remote Server Access (Static IP vs. Mobile WireGuard)
+
+The cleanest way to support both your static home IP and mobile dynamic IP without maintaining brittle dynamic-DNS firewall scripts:
+
+    On the Hetzner Firewall:
+
+        Keep your existing static home IP rule for direct SSH/management if you want.
+
+        Add one inbound rule: UDP 51820 from 0.0.0.0/0 for WireGuard. (WireGuard is stealthy by design: packets without your cryptographic public key are silently dropped with zero response, so port scans see nothing.)
+
+    On the Hetzner Server (/etc/wireguard/wg0.conf):
+
+        Assign the server 10.66.66.1/24, Desktop 10.66.66.2/32, Laptop 10.66.66.3/32.
+
+        Bind your remote desktop service (e.g. xrdp / VNC) to 10.66.66.1 (or 127.0.0.1 + SSH tunnel) so it is never exposed to the public internet.
+
+    On your T420 / Desktop (imported directly into NetworkManager):
+    Create /etc/wireguard/hetzner.conf (mode 600) and import it once:
+    Ini
+
+    [Interface]
+    PrivateKey = <CLIENT_PRIVATE_KEY>
+    Address = 10.66.66.3/32
+
+    [Peer]
+    PublicKey = <HETZNER_SERVER_PUBLIC_KEY>
+    Endpoint = <HETZNER_PUBLIC_IP>:51820
+    # Split-tunnel: only traffic to the Hetzner server uses WireGuard;
+    # YouTube & browsing stay direct on your mobile/home connection.
+    AllowedIPs = 10.66.66.1/32
+    PersistentKeepalive = 25
+
+    Import it into NetworkManager so you can toggle it in the tray (nm-applet) or terminal:
+    Bash
+
+    sudo nmcli connection import type wireguard file /etc/wireguard/hetzner.conf
+    nmcli connection modify hetzner connection.autoconnect no
+
+        At home (static IP): Connect Remmina directly (or turn on hetzner WG—it works everywhere).
+
+        On mobile dynamic IP: Click hetzner in the panel network icon (or nmcli con up hetzner) -> point Remmina at 10.66.66.1 (with Remmina's built-in SSH tunnel option enabled if you prefer double-encryption over SSH).

@@ -1,0 +1,5 @@
+xserver-xorg-video-nouveau
+mesa-utils
+linux-cpupower
+lsscsi
+sg3-utils

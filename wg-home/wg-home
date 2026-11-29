@@ -1,0 +1,257 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+REPO_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=lib/common.sh
+source "$REPO_DIR/lib/common.sh"
+
+usage() {
+  cat <<'EOF'
+wg-home - scripted WireGuard access from home clients to Hetzner servers
+
+Usage:
+  ./wg-home bootstrap --client dt|nb [--only am5|vm] [--dry-run]
+  ./wg-home setup     --client dt|nb [--only am5|vm] [--dry-run] [--yes]
+  ./wg-home verify    --client dt|nb [--only am5|vm]
+  ./wg-home status    --client dt|nb
+  ./wg-home expose    --client dt|nb [--only am5|vm] [--dry-run]
+
+Common options:
+  --client NAME     dt or nb (required for setup/verify/status)
+  --only SERVER     am5 or vm (default: both)
+  --ssh-key PATH    SSH private key (default: ~/.ssh/id_ed25519)
+  --dry-run         print actions, change nothing
+  --yes             do not pause between stages
+
+Run this on the client (DT or NB), not on the servers.
+EOF
+}
+
+CMD="${1:-help}"
+[[ $# -gt 0 ]] && shift
+
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --client)  CLIENT="${2:?--client needs a value}"; shift 2 ;;
+    --only)    ONLY="${2:?--only needs a value}"; shift 2 ;;
+    --ssh-key) SSH_KEY="${2:?--ssh-key needs a value}"; shift 2 ;;
+    --dry-run) DRY_RUN=1; shift ;;
+    --yes)     YES=1; shift ;;
+    -h|--help) usage; exit 0 ;;
+    *) die "unknown option: $1" ;;
+  esac
+done
+
+extract_value() {
+  local text="$1" key="$2"
+  printf '%s\n' "$text" | tr -d '\r' | sed -n "s/^${key}=//p" | tail -1
+}
+
+install_local_wg() {
+  if command -v wg >/dev/null 2>&1 && command -v wg-quick >/dev/null 2>&1; then
+    ok "wireguard-tools already installed locally"
+    return
+  fi
+  info "installing wireguard-tools locally"
+  if [[ "$DRY_RUN" == "1" ]]; then
+    log "DRY-RUN: sudo apt-get update && sudo apt-get install -y wireguard wireguard-tools"
+    return
+  fi
+  sudo apt-get update
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard wireguard-tools
+}
+
+write_client_peer() {
+  local server="$1" pub="$2"
+  local dir="$WORK_TMP/wg-home-$TIMESTAMP"
+  local f="$dir/${server}.conf"
+  mkdir -p "$dir"
+  {
+    printf '# server: %s\n' "$server"
+    printf '[Peer]\n'
+    printf 'PublicKey = %s\n' "$pub"
+    printf 'Endpoint = %s:%s\n' "$(server_host "$server")" "$WG_PORT"
+    printf 'AllowedIPs = %s/32\n' "$(server_wg_ip "$server")"
+    printf 'PersistentKeepalive = %s\n' "$CLIENT_KEEPALIVE"
+  } > "$f"
+  sudo install -d -m 700 -o root -g root /etc/wireguard /etc/wireguard/peers
+  sudo install -m 600 -o root -g root "$f" "/etc/wireguard/peers/${server}.conf"
+  ok "wrote client peer for $server"
+}
+
+ping_server() {
+  local server="$1" ip i
+  ip="$(server_wg_ip "$server")"
+  for i in $(seq 1 10); do
+    if ping -c 1 -W 2 "$ip" >/dev/null 2>&1; then
+      ok "ping $ip works"
+      return 0
+    fi
+    sleep 1
+  done
+  warn "ping $ip failed"
+  sudo wg show wg0 || true
+  ip route show dev wg0 || true
+  ssh_tty "$server" "sudo wg show wg0" || true
+  return 1
+}
+
+cmd_bootstrap() {
+  init_log
+  stage "Bootstrap SSH access"
+  load_servers
+  [[ -n "$CLIENT" ]] || die "use --client dt|nb"
+  load_client
+  ensure_ssh_key
+  local s
+  for s in $(selected_servers); do
+    info "Server $(server_label "$s"): $(server_ssh_user "$s")@$(server_host "$s"):$(server_ssh_port "$s")"
+    bootstrap_server "$s"
+  done
+  stage "SSH bootstrap complete"
+  log "Next: ./wg-home setup --client $CLIENT --only am5"
+}
+
+preflight_server() {
+  local s="$1"
+  if ssh_batch "$s" "systemctl is-active --quiet wg-quick@wg0" 2>/dev/null; then
+    warn "$(server_label "$s"): wg-quick@wg0 is active; it will be restarted"
+  fi
+}
+
+cmd_setup() {
+  init_log
+  stage "Setup client $CLIENT"
+  load_servers
+  load_client
+  validate_all
+
+  if [[ "$DRY_RUN" == "1" ]]; then
+    log "DRY-RUN plan:"
+    log "  1. install wireguard-tools locally"
+    log "  2. generate local key for $CLIENT if missing"
+    local s
+    for s in $(selected_servers); do
+      log "  3. server $(server_label "$s"): install, key, peer for $CLIENT, render wg0.conf, restart"
+      log "  4. write client peer for $s"
+    done
+    log "  5. render local wg0.conf from /etc/wireguard/peers/*.conf and restart wg-quick@wg0"
+    log "  6. ping selected servers"
+    return 0
+  fi
+
+  sudo -v
+  install_local_wg
+
+  local s
+  for s in $(selected_servers); do
+    check_server_reachable "$s"
+    preflight_server "$s"
+  done
+  confirm "Proceed with setup for $CLIENT ($(selected_servers))? This briefly drops wg0."
+
+  stage "Local key"
+  local client_pub
+  run_local_sudo_script "$REPO_DIR/remote/client-key.sh" "$CLIENT"
+  client_pub="$(extract_value "$(cat "$LAST_OUT")" CLIENT_PUBKEY)"
+  [[ "$client_pub" =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] || die "could not read local public key"
+  ok "client public key: $client_pub"
+
+  for s in $(selected_servers); do
+    stage "Server $(server_label "$s")"
+    local server_pub
+    remote_run "$s" "$REPO_DIR/remote/server-setup.sh" \
+      "$s" "$(server_wg_addr "$s")" "$WG_PORT" "$SERVER_MTU" \
+      "$CLIENT" "$(client_wg_ip "$s")" "$client_pub"
+    server_pub="$(extract_value "$(cat "$LAST_OUT")" SERVER_PUBKEY)"
+    [[ "$server_pub" =~ ^[A-Za-z0-9+/]{42}[AEIMQUYcgkosw048]=$ ]] || die "could not read public key from $s"
+    ok "$s public key: $server_pub"
+    write_client_peer "$s" "$server_pub"
+  done
+
+  stage "Client config"
+  run_local_sudo_script "$REPO_DIR/remote/client-apply.sh" \
+    "$CLIENT" "$CLIENT_MTU" "$CLIENT_WG_AM5" "$CLIENT_WG_VM" \
+    "$(server_wg_ip am5)" "$(server_wg_ip vm)"
+  [[ "$(extract_value "$(cat "$LAST_OUT")" STATUS)" == "ok" ]] || die "client config did not apply cleanly"
+
+  stage "Verify"
+  for s in $(selected_servers); do
+    ping_server "$s" || die "tunnel to $s failed"
+  done
+
+  if [[ "$CLIENT" == "dt" ]]; then
+    if [[ "$ONLY" == "am5" || -z "$ONLY" ]]; then
+      confirm "Test Remmina to 10.0.0.1 now, then press Enter"
+    fi
+    if [[ "$ONLY" == "vm" || -z "$ONLY" ]]; then
+      confirm "Test the VM monitor at 10.88.0.1, then press Enter"
+    fi
+  elif [[ "$CLIENT" == "nb" ]]; then
+    confirm "Test NB on Wi-Fi and then mobile tethering, then press Enter"
+  fi
+
+  stage "Done"
+  ok "client $CLIENT configured; log: $LOG_FILE"
+}
+
+cmd_verify() {
+  init_log
+  stage "Verify client $CLIENT"
+  load_servers
+  load_client
+  validate_all
+  sudo -v
+  local s
+  for s in $(selected_servers); do
+    check_server_reachable "$s"
+    ping_server "$s" || die "tunnel to $s failed"
+  done
+  stage "wg show"
+  sudo wg show wg0 || true
+}
+
+cmd_status() {
+  init_log
+  load_servers
+  load_client
+  sudo -v
+  stage "Local wg0"
+  sudo wg show wg0 || true
+  local s
+  for s in $(selected_servers); do
+    stage "$(server_label "$s") wg0"
+    ssh_tty "$s" "sudo wg show wg0" || true
+  done
+}
+
+cmd_expose() {
+  init_log
+  stage "Install wgdir/wgedit"
+  load_servers
+  load_client
+  validate_all
+  if [[ "$DRY_RUN" == "1" ]]; then
+    log "DRY-RUN: install wgdir/wgedit locally and on $(selected_servers)"
+    return 0
+  fi
+  sudo -v
+  run_local_sudo_script "$REPO_DIR/remote/install-helpers.sh"
+  local s
+  for s in $(selected_servers); do
+    check_server_reachable "$s"
+    stage "$(server_label "$s") helpers"
+    remote_run "$s" "$REPO_DIR/remote/install-helpers.sh"
+  done
+  ok "helpers installed; try: wgdir  /  wgedit wg0.conf"
+}
+
+case "$CMD" in
+  bootstrap) cmd_bootstrap ;;
+  setup)     cmd_setup ;;
+  verify)    cmd_verify ;;
+  status)    cmd_status ;;
+  expose)    cmd_expose ;;
+  help|-h|--help) usage ;;
+  *) die "unknown command: $CMD" ;;
+esac

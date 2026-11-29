@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+if sudo -h 2>&1 | grep -q -- '--chdir'; then
+  exec sudo -D /etc/wireguard -s
+else
+  exec sudo bash -c 'cd /etc/wireguard && exec bash'
+fi

@@ -1,0 +1,13 @@
+firmware-iwlwifi
+i965-va-driver
+vainfo
+tlp
+tlp-pd
+tlp-rdw
+# tp-smapi-dkms is optional on Sandy Bridge (T420): the in-kernel
+# thinkpad_acpi driver already provides charge thresholds/recalibration.
+# It only adds extra telemetry and needs matching kernel headers to build.
+acpi-support
+brightnessctl
+rfkill
+powertop

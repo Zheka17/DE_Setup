@@ -1,0 +1,7 @@
+#!/bin/sh
+set -eu
+[ $# -eq 1 ] || { echo "usage: wgedit <file>" >&2; exit 2; }
+case "$1" in
+  */*) echo "wgedit: use a bare filename inside /etc/wireguard" >&2; exit 2 ;;
+esac
+exec sudoedit "/etc/wireguard/$1"

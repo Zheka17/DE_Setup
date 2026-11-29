@@ -1,0 +1,202 @@
+# wg-home
+
+Scripted WireGuard access from home clients (DT, NB) to two Hetzner servers
+(AM5, VM). Client-driven: run it on DT or NB; it SSHes to the servers.
+
+## Design
+
+- Only client -> server tunnels. No server-to-server, no DT <-> NB, no NAT,
+  no forwarding, no full tunnel, no DNS changes, no IPv6.
+- One `wg0` per host. Clients have one peer per server; servers have one
+  `[Peer]` block per client.
+- AM5: `10.0.0.0/24`, AM5 `.1`, DT `.2`, NB `.3`.
+- VM: `10.88.0.0/24`, VM `.1`, DT `.2`, NB `.3`.
+- Client AllowedIPs are only the server `/32`s. No broad `10/8` route.
+- The client has two `/32` addresses on one `wg0`. Linux would otherwise use
+  the first address as the source for both peers, so the client config pins the
+  source per server:
+  `PostUp = ip route replace <server>/32 dev %i src <client-ip>`.
+  Without this, VM would drop DT's packets because their source would be
+  `10.0.0.2` instead of `10.88.0.2`.
+- Servers listen on UDP 51820. Clients use no fixed port.
+- MTU: DT 1420, NB 1280, servers 1280. Keepalive 25 on clients, 0 on servers.
+- `wg0.conf` is generated from `/etc/wireguard/peers/*.conf`; do not hand-edit
+  it. Edit peer files instead.
+- No backups are kept. A setup run replaces `wg0.conf` and removes old
+  top-level key files referenced by the replaced config. This is a clean
+  rebuild, not a migration.
+
+### WireGuard keys: the "hybrid" style
+
+Only WireGuard keys are involved; SSH keys are separate.
+
+- The **private** key is a root-only file:
+  `/etc/wireguard/keys/<host>_private.key` (0600).
+- `wg0.conf` loads it with
+  `PostUp = wg set %i private-key /etc/wireguard/keys/<host>_private.key`.
+- **Public** keys are ordinary inline `[Peer]` entries. There are no
+  `PostUp = wg set peer ...` lines.
+
+Why this shape: it keeps the private key out of `wg0.conf` and matches the
+style already used on AM5, while keeping peers readable and editable. The
+catch is that `wg-quick strip` omits `PostUp`, so do **not** use
+`wg syncconf` with this layout; it would also drop the client source routes.
+Live peer changes use `wg set`; the scripts restart `wg-quick@wg0` instead.
+
+If you prefer everything inline, replace the `PostUp` line with
+`PrivateKey = ...`; that is the only difference.
+
+### MTU is per interface, not per connection
+
+The server does not negotiate an MTU with a client. `MTU = 1280` in the
+server's `[Interface]` is a property of the server's `wg0` and applies to every
+peer. DT and NB each have their own interface MTU.
+
+`1280` on the servers is the safe value for NB behind mobile tethering. DT can
+use `1420` because it is wired. For TCP to the servers, the server's `1280`
+still governs the MSS it advertises, so DT's `1420` mainly affects DT's own
+send limit. If you ever see large-packet trouble on DT, set DT to `1280` too;
+it is a one-line change in `clients/dt.env`.
+
+## Why no `~/wireguard` symlink
+
+`/etc/wireguard` is `0700 root:root`. A symlink does not bypass that; making it
+work requires giving `zheka` read access to private keys. Instead use:
+
+```bash
+sudo -D /etc/wireguard -s          # root shell in the directory
+sudoedit /etc/wireguard/wg0.conf   # safe edit
+ssh -t am5 'sudo -D /etc/wireguard -s'
+```
+
+`./wg-home expose --client dt` installs `wgdir` and `wgedit` helpers locally
+and on the selected servers:
+
+```bash
+wgdir                 # root shell in /etc/wireguard
+wgedit wg0.conf       # sudoedit /etc/wireguard/wg0.conf
+```
+
+## Addresses
+
+| Host | Public IPv4 | WG address | SSH |
+|---|---|---|---|
+| AM5 | 138.201.82.251 | 10.0.0.1/24 | zheka@138.201.82.251 |
+| VM | 88.198.151.101 | 10.88.0.1/24 | zheka@88.198.151.101 |
+| DT | dynamic | 10.0.0.2/32, 10.88.0.2/32 | local |
+| NB | dynamic | 10.0.0.3/32, 10.88.0.3/32 | local |
+
+## Prerequisites
+
+- Debian testing/sid, user `zheka` with sudo on all four hosts.
+- SSH password auth enabled initially; the bootstrap installs an SSH key.
+- Hetzner firewall allows TCP 22 and UDP 51820 to AM5 and VM.
+  UDP 51820 on VM must be opened in the Hetzner console; the script cannot
+  change the Hetzner firewall.
+- Run from the client, not from the servers.
+
+## Bootstrap SSH
+
+Run once on each client. It creates `~/.ssh/id_ed25519` if needed, copies the
+public key to both servers (you will type the server passwords), and adds
+`Host am5` / `Host vm` aliases to `~/.ssh/config`.
+
+```bash
+./wg-home bootstrap --client dt
+```
+
+The SSH key is created without a passphrase so the setup can run without an
+agent. An existing `~/.ssh/id_ed25519` is left as-is; if it has a passphrase,
+load it with `ssh-add` before running the scripts. A passphrase is only useful
+if you want the private key encrypted at rest. Sudo is not cached by bootstrap;
+each stage prompts when it needs root, both locally and over SSH.
+
+## Staged rollout
+
+```bash
+# on DT
+./wg-home bootstrap --client dt
+./wg-home expose --client dt
+./wg-home setup --client dt --only am5
+# test: ping 10.0.0.1 and Remmina to 10.0.0.1
+
+./wg-home setup --client dt --only vm
+# test: ping 10.0.0.1 and 10.88.0.1, Remmina to both
+
+# on NB
+./wg-home bootstrap --client nb
+./wg-home expose --client nb
+./wg-home setup --client nb
+# test on Wi-Fi, then on mobile tethering
+```
+
+`--only am5` updates only that server's peer. Existing peers on the client are
+preserved because the client config is rendered from all peer files. Adding VM
+later does not remove the AM5 peer.
+
+Keys are generated fresh when the new key layout has no key yet. Existing keys
+in `/etc/wireguard/keys/` are kept so that adding a second client does not
+break the first. Old top-level keys referenced by the replaced `wg0.conf` are
+removed after a successful run; keys under `/etc/wireguard/keys/` are never
+removed by the cleanup.
+
+## What a setup run does
+
+1. Installs `wireguard-tools` locally and on the selected servers if missing.
+2. Checks that the SSH key from `bootstrap` works for the selected servers.
+3. Generates the client private key if missing and sends its public key to the
+   servers.
+4. On each server: generates the server key if missing, writes
+   `peers/<client>.conf`, renders `wg0.conf`, validates it with
+   `wg-quick strip`, stops the old `wg0`, and starts the new one.
+5. Writes the client's `peers/<server>.conf`, renders the client `wg0.conf`,
+   validates it, and restarts `wg-quick@wg0`.
+6. Pings the selected servers' WireGuard addresses.
+
+## Layout
+
+```
+wg-home
+servers.env
+clients/dt.env
+clients/nb.env
+lib/common.sh
+remote/client-key.sh
+remote/client-apply.sh
+remote/server-setup.sh
+remote/install-helpers.sh
+bin/wgdir
+bin/wgedit
+```
+
+Runtime locations on each host:
+
+```
+/etc/wireguard/wg0.conf
+/etc/wireguard/keys/<host>_private.key
+/etc/wireguard/keys/<host>_public.key
+/etc/wireguard/peers/<peer>.conf
+```
+
+## Safety
+
+- `--dry-run` prints actions without changing anything.
+- Interactive by default; `--yes` skips stage pauses.
+- Never stores passwords or private keys in the repo.
+- The scripts stop `wg-quick@wg0`, replace the config, and start it again.
+  Existing tunnels drop briefly during a setup run.
+- `wg-quick@wg0` is enabled at boot.
+- No automatic recovery. If a run fails, inspect with `./wg-home status` and
+  `sudo wg show wg0`, fix the reported problem, and rerun.
+
+## Troubleshooting
+
+```bash
+./wg-home status --client dt
+sudo wg show wg0
+ip route show dev wg0
+ssh -t am5 'sudo wg show wg0'
+```
+
+If a server's handshake counter stays at zero, check the Hetzner firewall for
+UDP 51820 and confirm the client's `Endpoint` uses the server's public IPv4.

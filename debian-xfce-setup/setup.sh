@@ -1,0 +1,90 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+usage() {
+  echo "Usage: sudo $0 --profile <desktop|laptop>"
+}
+
+if [[ "$EUID" -ne 0 ]]; then
+  usage
+  exit 1
+fi
+
+PROFILE=""
+while [[ $# -gt 0 ]]; do
+  case "$1" in
+    --profile)
+      if [[ $# -lt 2 ]]; then
+        echo "Missing value for --profile" >&2
+        usage
+        exit 1
+      fi
+      PROFILE="$2"
+      shift 2
+      ;;
+    --profile=*)
+      PROFILE="${1#*=}"
+      shift
+      ;;
+    -h|--help)
+      usage
+      exit 0
+      ;;
+    *)
+      echo "Unknown argument: $1" >&2
+      usage
+      exit 1
+      ;;
+  esac
+done
+
+if [[ "$PROFILE" != "desktop" && "$PROFILE" != "laptop" ]]; then
+  usage
+  exit 1
+fi
+
+SCRIPT_DIR="$(cd -- "$(dirname -- "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
+
+TARGET_USER="${SUDO_USER:-}"
+if [[ -z "$TARGET_USER" ]]; then
+  TARGET_USER="$(logname 2>/dev/null || true)"
+fi
+if [[ -z "$TARGET_USER" || "$TARGET_USER" == "root" ]]; then
+  echo "Run this script with sudo as the desktop user (not directly as root)." >&2
+  exit 1
+fi
+
+TARGET_HOME="$(getent passwd "$TARGET_USER" | cut -d: -f6)" || true
+if [[ -z "$TARGET_HOME" || ! -d "$TARGET_HOME" ]]; then
+  echo "Cannot determine the home directory of user '$TARGET_USER'." >&2
+  exit 1
+fi
+
+export PROFILE SCRIPT_DIR TARGET_USER TARGET_HOME
+
+# Unattended apt runs during setup: do not let apt-listbugs / apt-listchanges
+# open prompts.  Module 05 installs the permanent non-interactive settings.
+export DEBIAN_FRONTEND=noninteractive
+export APT_LISTBUGS_FRONTEND=none
+export APT_LISTCHANGES_FRONTEND=none
+
+read_pkg_list() {
+  grep -Ev '^[[:space:]]*(#|$)' "$1" | tr '\n' ' '
+}
+export -f read_pkg_list
+
+echo "==> Starting Debian Testing setup: profile=$PROFILE, user=$TARGET_USER"
+
+bash "$SCRIPT_DIR/modules/01-system-base.sh"
+bash "$SCRIPT_DIR/modules/02-hardware-and-power.sh"
+bash "$SCRIPT_DIR/modules/03-xfce-and-pipewire.sh"
+bash "$SCRIPT_DIR/modules/04-apps.sh"
+bash "$SCRIPT_DIR/modules/05-configs.sh"
+bash "$SCRIPT_DIR/modules/06-cleanup.sh"
+
+echo ""
+echo "==> Done. Active swap & /tmp layout:"
+swapon --show || true
+findmnt --target /tmp
+
+echo "==> Setup complete! Please reboot."
