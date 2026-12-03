@@ -12,6 +12,11 @@ DE_Setup/
 └── wg-home/                   # WireGuard client/server setup scripts
 ```
 
+## APT sources
+
+The installer rewrites the Debian archive entries to deb822 format and tracks
+only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
+
 ## Fresh install
 
 Download the bootstrap and run it as root from a terminal.  Do **not** pipe it
@@ -32,12 +37,9 @@ Use `--profile desktop` for the desktop machine.  The bootstrap:
 4. Offers to run `wg-home bootstrap` and `wg-home setup` for the matching
    WireGuard client (`desktop` → `dt`, `laptop` → `nb`).
 
-Useful options:
+Other options:
 
 ```bash
---wireguard              # do not ask; run the WireGuard stage
---no-wireguard           # skip it
---wg-client dt|nb        # override the profile mapping
 --repo USER/REPO         # override the GitHub repository
 --branch NAME            # override the branch
 ```
@@ -51,6 +53,42 @@ sudo bash install.sh --profile laptop
 
 When `install.sh` is inside a checkout it uses that checkout instead of
 cloning again.
+
+## Install from a copied disk / offline checkout
+
+If the repository was copied to removable media, run the bootstrap from that
+copy.  Keep the `.git` directory in the copy so `install.sh` recognizes it as
+a checkout instead of trying to clone from GitHub.
+
+```bash
+cd /run/media/zheka/Data/DE_Setup
+sudo bash install.sh --profile laptop
+```
+
+The same options work, for example:
+
+```bash
+sudo bash install.sh --profile desktop --no-wireguard
+sudo bash install.sh --profile laptop --wireguard --wg-client nb
+```
+
+## WireGuard launch options
+
+The WireGuard stage runs after the base setup and is interactive because it may
+ask for the Hetzner server passwords.
+
+```bash
+--wireguard              # run it without asking
+--no-wireguard           # skip it
+--wg-client dt|nb        # override the profile mapping
+```
+
+Profile mapping:
+
+| Profile | WireGuard client |
+|---|---|
+| `desktop` | `dt` |
+| `laptop` | `nb` |
 
 ## WireGuard
 

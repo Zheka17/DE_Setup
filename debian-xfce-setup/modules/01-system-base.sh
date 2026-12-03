@@ -18,7 +18,6 @@ echo "==> [01] Converting installer APT sources to deb822 (testing)..."
 
 APT_SOURCES_DIR=/etc/apt/sources.list.d
 APT_MIRROR=""
-APT_SECURITY_MIRROR=""
 
 mirror_from_list_file() {
   local list=$1
@@ -38,10 +37,11 @@ add_source_uri() {
   fi
   uri=${uri%/}
   if [[ "$uri" == *security.debian.org* || "$uri" == */debian-security ]]; then
-    [[ -n "$APT_SECURITY_MIRROR" ]] || APT_SECURITY_MIRROR=$uri
-  else
-    [[ -n "$APT_MIRROR" ]] || APT_MIRROR=$uri
+    # Security suites are intentionally not configured; only plain testing is
+    # tracked.
+    return 0
   fi
+  [[ -n "$APT_MIRROR" ]] || APT_MIRROR=$uri
 }
 
 deb_uris_from_list_file() {
@@ -101,12 +101,9 @@ done
 shopt -u nullglob
 
 APT_MIRROR=${APT_MIRROR:-http://deb.debian.org/debian}
-APT_SECURITY_MIRROR=${APT_SECURITY_MIRROR:-http://security.debian.org/debian-security}
 APT_MIRROR=${APT_MIRROR%/}
-APT_SECURITY_MIRROR=${APT_SECURITY_MIRROR%/}
 
 echo "    Mirror:   $APT_MIRROR"
-echo "    Security: $APT_SECURITY_MIRROR"
 
 # Keep a timestamped copy of the installer configuration, then remove only
 # the Debian archive entries so third-party repositories are not clobbered.
@@ -141,17 +138,11 @@ install -d -m 0755 "$APT_SOURCES_DIR"
 cat > "$APT_SOURCES_DIR/debian.sources" <<EOF
 # Managed by debian-xfce-setup.  The installer mirror is preserved and the
 # suites follow Debian testing (forky) instead of a fixed codename.
-# testing-updates is intentionally omitted: it is normally empty, and updates
-# migrate into testing directly.
+# testing-updates and testing-security are intentionally omitted; only plain
+# testing is tracked, because testing receives updates directly.
 Types: deb
 URIs: ${APT_MIRROR}
 Suites: testing
-Components: main contrib non-free non-free-firmware
-Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
-
-Types: deb
-URIs: ${APT_SECURITY_MIRROR}
-Suites: testing-security
 Components: main contrib non-free non-free-firmware
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
