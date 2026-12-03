@@ -65,6 +65,19 @@ cd /run/media/zheka/Data/DE_Setup
 sudo bash install.sh --profile laptop
 ```
 
+Right after a fresh install the partition may not be mounted yet and the
+automounter path may not exist.  Find the partition and mount it manually:
+
+```bash
+lsblk -f
+mkdir -p /mnt/data
+mount -t ntfs3 /dev/sdXN /mnt/data
+cd /mnt/data/DE_Setup
+sudo bash install.sh --profile laptop
+```
+
+Replace `/dev/sdXN` with the Data partition shown by `lsblk`.
+
 The same options work, for example:
 
 ```bash
