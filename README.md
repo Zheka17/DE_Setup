@@ -56,27 +56,19 @@ cloning again.
 
 ## Install from a copied disk / offline checkout
 
-If the repository was copied to removable media, run the bootstrap from that
-copy.  Keep the `.git` directory in the copy so `install.sh` recognizes it as
-a checkout instead of trying to clone from GitHub.
+If the repository was copied to another partition or disk, run the bootstrap
+from that copy.  Keep the `.git` directory in the copy so `install.sh`
+recognizes it as a checkout instead of trying to clone from GitHub.
+
+For example, when the copy lives on an ext4 partition mounted at `/mnt`:
 
 ```bash
-cd /run/media/zheka/Data/DE_Setup
+cd /mnt/DE_Setup
 sudo bash install.sh --profile laptop
 ```
 
-Right after a fresh install the partition may not be mounted yet and the
-automounter path may not exist.  Find the partition and mount it manually:
-
-```bash
-lsblk -f
-mkdir -p /mnt/data
-mount -t ntfs3 /dev/sdXN /mnt/data
-cd /mnt/data/DE_Setup
-sudo bash install.sh --profile laptop
-```
-
-Replace `/dev/sdXN` with the Data partition shown by `lsblk`.
+Make sure the partition is mounted first (`findmnt /mnt`); the path must match
+where it is mounted on the target system.
 
 The same options work, for example:
 
