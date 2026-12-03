@@ -144,7 +144,8 @@ fi
   die "missing $DE_SETUP_DIR/wg-home/wg-home"
 
 echo "==> Running Debian XFCE setup (profile=$PROFILE, user=$TARGET_USER)"
-SUDO_USER="$TARGET_USER" bash "$DE_SETUP_DIR/debian-xfce-setup/setup.sh" --profile "$PROFILE"
+DE_SETUP_DEFER_REBOOT=1 SUDO_USER="$TARGET_USER" \
+  bash "$DE_SETUP_DIR/debian-xfce-setup/setup.sh" --profile "$PROFILE"
 
 if [[ "$WG_MODE" == "prompt" ]]; then
   if [[ -t 0 ]]; then
@@ -182,4 +183,4 @@ else
   echo "  cd $DE_SETUP_DIR/wg-home && ./wg-home setup --client $WG_CLIENT"
 fi
 
-echo "==> DE_Setup finished."
+echo "==> DE_Setup finished. Reboot when ready."

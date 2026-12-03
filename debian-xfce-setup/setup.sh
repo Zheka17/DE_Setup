@@ -87,4 +87,8 @@ echo "==> Done. Active swap & /tmp layout:"
 swapon --show || true
 findmnt --target /tmp
 
-echo "==> Setup complete! Please reboot."
+if [[ "${DE_SETUP_DEFER_REBOOT:-0}" == "1" ]]; then
+  echo "==> Base setup complete; continuing with DE_Setup tasks."
+else
+  echo "==> Setup complete! Please reboot."
+fi

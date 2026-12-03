@@ -148,6 +148,12 @@ URIs: ${APT_MIRROR}
 Suites: testing
 Components: main contrib non-free non-free-firmware
 Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
+
+Types: deb
+URIs: ${APT_SECURITY_MIRROR}
+Suites: testing-security
+Components: main contrib non-free non-free-firmware
+Signed-By: /usr/share/keyrings/debian-archive-keyring.gpg
 EOF
 chmod 0644 "$APT_SOURCES_DIR/debian.sources"
 echo "    Backup:   $BACKUP_DIR"
