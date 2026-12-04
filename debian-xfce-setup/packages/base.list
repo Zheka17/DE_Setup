@@ -22,7 +22,6 @@ btop
 htop
 ripgrep
 linux-headers-amd64
-ufw
 git
 openssh-client
 wireguard-tools
