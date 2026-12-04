@@ -21,6 +21,25 @@ else
   echo "==> [06] IBus is not installed; nothing to remove."
 fi
 
+# The Debian XFCE task recommends LibreOffice and Firefox ESR.  This setup
+# installs OnlyOffice and Mozilla Firefox instead, so remove the redundant
+# packages when a task-based install pulled them in.
+if dpkg-query -W -f='${Package} ${Status}\n' 'libreoffice*' 2>/dev/null \
+    | grep -q 'install ok installed'; then
+  echo "==> [06] Removing LibreOffice (OnlyOffice is used instead)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y 'libreoffice*'
+else
+  echo "==> [06] LibreOffice is not installed; nothing to remove."
+fi
+
+if dpkg-query -W -f='${Status}' firefox-esr 2>/dev/null \
+    | grep -q 'install ok installed'; then
+  echo "==> [06] Removing Firefox ESR (Mozilla Firefox is used instead)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y firefox-esr
+else
+  echo "==> [06] Firefox ESR is not installed; nothing to remove."
+fi
+
 # Desktop tasks pull in Speech Dispatcher, Orca, and braille helpers.  Speech
 # Dispatcher opens a dummy PulseAudio sink at login and can consume CPU even
 # when accessibility is unused, so drop the whole background stack.  Keep

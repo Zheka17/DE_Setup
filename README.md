@@ -25,6 +25,9 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
 - Speech Dispatcher, Orca, eSpeak, BRLTTY/XBrlAPI, and their background
   helpers are purged.  GTK's `at-spi2-core` stays because applications link
   against it.
+- LibreOffice and Firefox ESR, which the Debian XFCE task installs, are
+  purged when present; the setup installs OnlyOffice and Mozilla Firefox
+  instead.
 - `blueman` provides the graphical Bluetooth manager; `bluez` and
   `bluez-obexd` are pulled in as dependencies.  The laptop profile also
   installs `bluez-firmware` (Broadcom/ST); Intel Bluetooth firmware comes

@@ -318,15 +318,18 @@ cp /etc/fstab "/etc/fstab.bak.$(date +%s)"
 sed -i -E '/^[^#][^[:space:]]*[[:space:]]+\/[[:space:]]+ext4[[:space:]]+/ { /(^|[[:space:],])noatime([,[:space:]]|$)/! s/^([^[:space:]]+[[:space:]]+\/[[:space:]]+ext4[[:space:]]+[^[:space:]]+)/\1,noatime/ }' /etc/fstab
 
 if blkid -L DATA >/dev/null 2>&1; then
+  DATA_UUID=$(blkid -s UUID -o value -L DATA) || true
   MOUNT_OPTS="defaults,noatime,nofail,x-systemd.device-timeout=5s"
   MOUNT_POINT="$TARGET_HOME/DATA"
   install -d -o "$TARGET_USER" -g "$TARGET_USER" "$MOUNT_POINT"
 
   DATA_CONFIGURED=0
-  if awk -v mp="$MOUNT_POINT" '$1 == "LABEL=DATA" && $2 == mp { found = 1 } END { exit !found }' /etc/fstab; then
+  if awk -v mp="$MOUNT_POINT" -v uuid="UUID=${DATA_UUID}" -v label="LABEL=DATA" \
+      '($1 == label || $1 == uuid) && $2 == mp { found = 1 } END { exit !found }' /etc/fstab; then
     DATA_CONFIGURED=1
-  elif grep -q '^[[:space:]]*LABEL=DATA[[:space:]]' /etc/fstab; then
-    echo "    Warning: LABEL=DATA is already configured for another mountpoint; leaving /etc/fstab alone." >&2
+  elif awk -v uuid="UUID=${DATA_UUID}" -v label="LABEL=DATA" \
+      '$1 == label || $1 == uuid { found = 1 } END { exit !found }' /etc/fstab; then
+    echo "    Warning: DATA is already configured for another mountpoint; leaving /etc/fstab alone." >&2
   else
     DATA_FSTYPE=$(blkid -o value -s TYPE -L DATA) || DATA_FSTYPE=ext4
     printf 'LABEL=DATA  %s  %s  %s  0  2\n' "$MOUNT_POINT" "${DATA_FSTYPE:-ext4}" "$MOUNT_OPTS" >> /etc/fstab
