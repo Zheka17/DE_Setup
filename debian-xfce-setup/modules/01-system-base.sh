@@ -193,6 +193,7 @@ EXISTING_SWAP=$(awk '$1 !~ /^#/ && $3 == "swap" {print $1; exit}' /etc/fstab)
 if [[ -n "${EXISTING_SWAP}" ]]; then
     echo "    Found existing swap in /etc/fstab: ${EXISTING_SWAP}"
     sed -i -E "/^[[:space:]]*[^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+swap[[:space:]]+/ { /(^|[[:space:],])pri=/! s/^([[:space:]]*[^#[:space:]]+[[:space:]]+[^[:space:]]+[[:space:]]+swap[[:space:]]+[^[:space:]]+)/\1,pri=${DISK_SWAP_PRIORITY}/ }" /etc/fstab
+    swapon -a 2>/dev/null || true
 
     case "${EXISTING_SWAP}" in
         UUID=*)

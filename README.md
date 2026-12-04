@@ -35,6 +35,26 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
 - Shell aliases and the OpenCode/Hetzner convenience variables live in
   `~/.bashrc.d/90-local.sh`, sourced from `~/.bashrc`.
 
+## Swap layout
+
+zram is always enabled.  If `/etc/fstab` already contains a swap entry, the
+installer keeps it and configures hibernation from it.  Otherwise it creates
+`/swapfile` on `/`, capped so at least 1 GiB stays free.
+
+On a small root partition, put the swapfile on a large data filesystem first:
+
+```bash
+sudo fallocate -l 6G /mnt/swapfile
+sudo chmod 600 /mnt/swapfile
+sudo mkswap /mnt/swapfile
+sudo swapon /mnt/swapfile
+echo '/mnt/swapfile none swap sw,pri=-2 0 0' | sudo tee -a /etc/fstab
+```
+
+Then run the installer; module 01 detects the entry and writes the
+`resume=UUID=... resume_offset=...` configuration.  A swap partition works the
+same way: add its UUID to `/etc/fstab` before running the installer.
+
 ## Fresh install
 
 Download the bootstrap and run it as root from a terminal.  Do **not** pipe it
