@@ -87,7 +87,23 @@ validate_config() {
   log "wg0.conf parses cleanly"
 }
 
+ensure_utc_rtc() {
+  command -v timedatectl >/dev/null 2>&1 || return 0
+  if [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" != "yes" ]]; then
+    log "clock is not NTP-synchronized; leaving the RTC unchanged"
+    return 0
+  fi
+  if [[ "$(timedatectl show -p LocalRTC --value 2>/dev/null)" != "no" ]]; then
+    log "switching the RTC to UTC"
+    timedatectl set-local-rtc 0 >/dev/null 2>&1 || true
+  fi
+  if command -v hwclock >/dev/null 2>&1; then
+    hwclock --systohc --utc >/dev/null 2>&1 || true
+  fi
+}
+
 apply_config() {
+  ensure_utc_rtc
   systemctl enable wg-quick@wg0 >/dev/null 2>&1 || true
   log "stopping wg0"
   systemctl stop wg-quick@wg0 >/dev/null 2>&1 || true

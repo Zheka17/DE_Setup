@@ -20,3 +20,34 @@ if dpkg-query -W -f='${Package} ${Status}\n' 'ibus*' libibus-1.0-5 2>/dev/null \
 else
   echo "==> [06] IBus is not installed; nothing to remove."
 fi
+
+# Desktop tasks pull in Speech Dispatcher, Orca, and braille helpers.  Speech
+# Dispatcher opens a dummy PulseAudio sink at login and can consume CPU even
+# when accessibility is unused, so drop the whole background stack.  Keep
+# at-spi2-core: GTK applications link against it.
+A11Y_PKGS=(
+  speech-dispatcher speech-dispatcher-audio-plugins speech-dispatcher-espeak-ng
+  libspeechd2 libspeechd-module0 python3-speechd
+  espeak-ng espeak-ng-data libespeak-ng1
+  orca sound-icons
+  brltty brltty-x11 brltty-speechd xbrlapi
+  libbrlapi0.8 python3-brlapi python3-louis
+)
+A11Y_INSTALLED=()
+for pkg in "${A11Y_PKGS[@]}"; do
+  if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null \
+      | grep -q 'install ok installed'; then
+    A11Y_INSTALLED+=("$pkg")
+  fi
+done
+
+if [[ ${#A11Y_INSTALLED[@]} -gt 0 ]]; then
+  echo "==> [06] Removing accessibility/TTS packages:"
+  printf '    %s\n' "${A11Y_INSTALLED[*]}"
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "${A11Y_INSTALLED[@]}"
+else
+  echo "==> [06] Accessibility/TTS packages are not installed."
+fi
+
+# Remove libraries orphaned by the purges above (speech/braille backends).
+DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y

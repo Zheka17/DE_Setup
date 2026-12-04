@@ -153,6 +153,23 @@ apt-get update
 DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y $(read_pkg_list "$SCRIPT_DIR/packages/base.list")
 
+echo "==> [01] Synchronizing the clock and writing a UTC hardware clock..."
+timedatectl set-local-rtc 0 2>/dev/null || true
+timedatectl set-ntp true 2>/dev/null || true
+systemctl enable --now chrony 2>/dev/null || true
+
+# Wait briefly for chrony; do not rewrite the RTC from an unsynchronized
+# clock, which would preserve the offset and cause a backwards jump later.
+for _ in {1..20}; do
+  [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" == "yes" ]] && break
+  sleep 1
+done
+if [[ "$(timedatectl show -p NTPSynchronized --value 2>/dev/null)" == "yes" ]]; then
+  hwclock --systohc --utc 2>/dev/null || true
+else
+  echo "    Warning: clock is not NTP-synchronized; RTC not rewritten." >&2
+fi
+
 echo "==> [01] Generating locales (en_US, ru_RU, uk_UA)..."
 sed -i -E 's/^# *(en_US\.UTF-8|ru_RU\.UTF-8|uk_UA\.UTF-8)/\1/' /etc/locale.gen
 locale-gen

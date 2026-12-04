@@ -17,6 +17,15 @@ DE_Setup/
 The installer rewrites the Debian archive entries to deb822 format and tracks
 only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
 
+## System defaults
+
+- The hardware clock is kept in UTC and chrony is enabled.  This prevents NTP
+  from stepping the clock backwards, which makes WireGuard reject handshakes
+  until the old timestamp expires.
+- Speech Dispatcher, Orca, eSpeak, BRLTTY/XBrlAPI, and their background
+  helpers are purged.  GTK's `at-spi2-core` stays because applications link
+  against it.
+
 ## Fresh install
 
 Download the bootstrap and run it as root from a terminal.  Do **not** pipe it

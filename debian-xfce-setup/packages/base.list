@@ -16,6 +16,7 @@ intel-microcode
 lm-sensors
 smartmontools
 util-linux
+util-linux-extra
 iputils-ping
 btop
 htop

@@ -68,6 +68,15 @@ export DEBIAN_FRONTEND=noninteractive
 export APT_LISTBUGS_FRONTEND=none
 export APT_LISTCHANGES_FRONTEND=none
 
+# A local-time RTC (common on dual-boot machines) makes the clock jump
+# backwards when NTP corrects it.  WireGuard then rejects handshakes until the
+# old timestamp expires, so force UTC before any network work.
+if command -v timedatectl >/dev/null 2>&1; then
+  timedatectl set-local-rtc 0 2>/dev/null || \
+    echo "WARN: could not switch the RTC to UTC" >&2
+  timedatectl set-ntp true 2>/dev/null || true
+fi
+
 read_pkg_list() {
   grep -Ev '^[[:space:]]*(#|$)' "$1" | tr '\n' ' '
 }
