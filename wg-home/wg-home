@@ -54,11 +54,11 @@ install_local_wg() {
   fi
   info "installing wireguard-tools locally"
   if [[ "$DRY_RUN" == "1" ]]; then
-    log "DRY-RUN: sudo apt-get update && sudo apt-get install -y wireguard wireguard-tools"
+    log "DRY-RUN: sudo apt-get update && sudo apt-get install -y --no-install-recommends wireguard-tools"
     return
   fi
   sudo apt-get update
-  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y wireguard wireguard-tools
+  sudo env DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends wireguard-tools
 }
 
 write_client_peer() {

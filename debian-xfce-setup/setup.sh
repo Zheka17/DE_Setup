@@ -91,6 +91,14 @@ bash "$SCRIPT_DIR/modules/04-apps.sh"
 bash "$SCRIPT_DIR/modules/05-configs.sh"
 bash "$SCRIPT_DIR/modules/06-cleanup.sh"
 
+# Installing resolvconf used to leave /etc/resolv.conf empty when
+# NetworkManager was already running.  This setup keeps NetworkManager in
+# charge of DNS and does not install resolvconf, so fail loudly if resolution
+# is still broken at the end.
+if ! getent hosts deb.debian.org >/dev/null 2>&1; then
+  echo "WARN: DNS resolution failed; check /etc/resolv.conf and NetworkManager." >&2
+fi
+
 echo ""
 echo "==> Done. Active swap & /tmp layout:"
 swapon --show || true

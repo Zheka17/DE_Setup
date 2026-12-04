@@ -179,3 +179,9 @@ cd ~/DE_Setup/wg-home
 
 No private keys or passwords are committed.  Runtime logs are ignored by
 `wg-home/.gitignore`.
+
+The local client installs `wireguard-tools` only.  It deliberately does not
+install `resolvconf`/`openresolv`: NetworkManager stays in charge of
+`/etc/resolv.conf`, so DHCP DNS keeps working when the tunnel comes up.  The
+generated configs do not use `DNS =`; if you add one later, install and
+configure `resolvconf` explicitly.

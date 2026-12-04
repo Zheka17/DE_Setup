@@ -200,7 +200,9 @@ if [[ -n "${EXISTING_SWAP}" ]]; then
             RESUME_UUID="${EXISTING_SWAP#UUID=}"
             ;;
         LABEL=*)
-            RESUME_UUID=$(blkid -L "${EXISTING_SWAP#LABEL=}" -s UUID -o value) || true
+            # blkid -L prints the device node; use -t LABEL=... to query the
+            # tag and request the UUID value explicitly.
+            RESUME_UUID=$(blkid -t "LABEL=${EXISTING_SWAP#LABEL=}" -s UUID -o value) || true
             ;;
         PARTUUID=*)
             RESUME_UUID=$(blkid -t PARTUUID="${EXISTING_SWAP#PARTUUID=}" -s UUID -o value) || true
@@ -214,6 +216,13 @@ if [[ -n "${EXISTING_SWAP}" ]]; then
             fi
             ;;
     esac
+
+    # Guard against values such as "UUID=/dev/sda4": a malformed resume
+    # target makes initramfs-tools warn and can break hibernation.
+    if [[ -n "${RESUME_UUID}" && ! "${RESUME_UUID}" =~ ^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$ ]]; then
+        echo "    Warning: ignoring invalid resume UUID '${RESUME_UUID}'." >&2
+        RESUME_UUID=""
+    fi
 else
     # Never fill the root filesystem: keep at least 1 GiB free.  The old
     # fixed 6 GiB allocation aborted setup on small (14 GiB) root partitions.
@@ -317,11 +326,25 @@ echo "==> [01] Optimizing fstab mount options & auto-mounting LABEL=DATA..."
 cp /etc/fstab "/etc/fstab.bak.$(date +%s)"
 sed -i -E '/^[^#][^[:space:]]*[[:space:]]+\/[[:space:]]+ext4[[:space:]]+/ { /(^|[[:space:],])noatime([,[:space:]]|$)/! s/^([^[:space:]]+[[:space:]]+\/[[:space:]]+ext4[[:space:]]+[^[:space:]]+)/\1,noatime/ }' /etc/fstab
 
-if blkid -L DATA >/dev/null 2>&1; then
-  DATA_UUID=$(blkid -s UUID -o value -L DATA) || true
+if blkid -t LABEL=DATA >/dev/null 2>&1; then
+  DATA_UUID=$(blkid -t LABEL=DATA -s UUID -o value) || true
+  DATA_FSTYPE=$(blkid -t LABEL=DATA -o value -s TYPE) || DATA_FSTYPE=ext4
   MOUNT_OPTS="defaults,noatime,nofail,x-systemd.device-timeout=5s"
   MOUNT_POINT="$TARGET_HOME/DATA"
   install -d -o "$TARGET_USER" -g "$TARGET_USER" "$MOUNT_POINT"
+
+  # Older versions used "blkid -L", which prints the device node rather than
+  # the requested value and produced entries such as
+  # "LABEL=DATA /home/user/DATA /dev/sda3 ...".  Repair the filesystem type
+  # field in place so mount(8) does not treat /dev/sda3 as a filesystem type.
+  if awk -v mp="$MOUNT_POINT" \
+      '$1 !~ /^#/ && $2 == mp && $3 ~ /^\// { found = 1 } END { exit !found }' /etc/fstab; then
+    echo "    Repairing malformed DATA fstab entry..."
+    awk -v mp="$MOUNT_POINT" -v fs="${DATA_FSTYPE:-ext4}" '
+      $1 !~ /^#/ && $2 == mp && $3 ~ /^\// { $3 = fs }
+      { print }
+    ' /etc/fstab > /etc/fstab.tmp && chmod 0644 /etc/fstab.tmp && mv /etc/fstab.tmp /etc/fstab
+  fi
 
   DATA_CONFIGURED=0
   if awk -v mp="$MOUNT_POINT" -v uuid="UUID=${DATA_UUID}" -v label="LABEL=DATA" \
@@ -331,14 +354,15 @@ if blkid -L DATA >/dev/null 2>&1; then
       '$1 == label || $1 == uuid { found = 1 } END { exit !found }' /etc/fstab; then
     echo "    Warning: DATA is already configured for another mountpoint; leaving /etc/fstab alone." >&2
   else
-    DATA_FSTYPE=$(blkid -o value -s TYPE -L DATA) || DATA_FSTYPE=ext4
     printf 'LABEL=DATA  %s  %s  %s  0  2\n' "$MOUNT_POINT" "${DATA_FSTYPE:-ext4}" "$MOUNT_OPTS" >> /etc/fstab
     DATA_CONFIGURED=1
   fi
 
   if (( DATA_CONFIGURED )); then
     if ! mountpoint -q "$MOUNT_POINT"; then
-      mount "$MOUNT_POINT"
+      if ! mount "$MOUNT_POINT"; then
+        echo "    Warning: could not mount $MOUNT_POINT; check /etc/fstab." >&2
+      fi
     fi
     chown "$TARGET_USER:$TARGET_USER" "$MOUNT_POINT" || true
   fi

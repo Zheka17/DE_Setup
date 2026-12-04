@@ -26,4 +26,3 @@ ufw
 git
 openssh-client
 wireguard-tools
-resolvconf

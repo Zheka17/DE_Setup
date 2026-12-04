@@ -58,7 +58,7 @@ install_wg() {
   log "installing wireguard-tools"
   export DEBIAN_FRONTEND=noninteractive
   apt-get update
-  apt-get install -y wireguard wireguard-tools
+  apt-get install -y --no-install-recommends wireguard-tools
 }
 
 ensure_key() {
