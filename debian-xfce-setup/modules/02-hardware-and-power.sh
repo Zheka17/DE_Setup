@@ -40,4 +40,5 @@ else
   systemctl mask systemd-rfkill.service systemd-rfkill.socket
 fi
 
-update-initramfs -u -k all
+# initramfs is regenerated once at the end of setup.sh, after the profile
+# firmware and module blacklist changes are installed.

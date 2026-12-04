@@ -91,6 +91,12 @@ bash "$SCRIPT_DIR/modules/04-apps.sh"
 bash "$SCRIPT_DIR/modules/05-configs.sh"
 bash "$SCRIPT_DIR/modules/06-cleanup.sh"
 
+# Generate the initramfs once, after every module has finished changing
+# firmware, module blacklists, and the hibernation resume configuration.
+# Doing this per-module regenerates the same images repeatedly and is slow.
+echo "==> Regenerating initramfs once for all installed kernels..."
+update-initramfs -u -k all
+
 # Installing resolvconf used to leave /etc/resolv.conf empty when
 # NetworkManager was already running.  This setup keeps NetworkManager in
 # charge of DNS and does not install resolvconf, so fail loudly if resolution

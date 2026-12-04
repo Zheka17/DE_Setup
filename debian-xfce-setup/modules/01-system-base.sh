@@ -292,7 +292,8 @@ if [[ -f /etc/default/grub ]]; then
         rm -f /etc/initramfs-tools/conf.d/resume
         set_grub_cmdline "${GRUB_EXTRA_ARGS}"
     fi
-    update-initramfs -u -k all
+    # initramfs generation is deferred to the end of setup.sh so it runs once,
+    # after all firmware, blacklist, and resume changes are in place.
     update-grub
 else
     echo "    Warning: /etc/default/grub not found; skipping kernel cmdline update." >&2
