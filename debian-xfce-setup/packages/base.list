@@ -24,7 +24,6 @@ ripgrep
 linux-headers-amd64
 ufw
 git
-gh
 openssh-client
 wireguard-tools
 resolvconf
