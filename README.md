@@ -56,7 +56,11 @@ echo '/mnt/swapfile none swap sw,pri=-2 0 0' | sudo tee -a /etc/fstab
 
 Then run the installer; module 01 detects the entry and writes the
 `resume=UUID=... resume_offset=...` configuration.  A swap partition works the
-same way: add its UUID to `/etc/fstab` before running the installer.
+same way: add its UUID or label to `/etc/fstab` before running the installer:
+
+```bash
+LABEL=SWAP none swap sw,pri=-2 0 0
+```
 
 ## Fresh install
 
@@ -128,6 +132,11 @@ sudo bash install.sh --profile laptop
 
 Make sure the partition is mounted first (`findmnt /mnt`); the path must match
 where it is mounted on the target system.
+
+The checkout does not need to live on the DATA partition.  If you are
+relabeling or unmounting `/mnt`, keep a copy on `/home` (or a USB stick) and
+run `install.sh` from there; module 01 mounts `LABEL=DATA` at `$HOME/DATA`
+afterward.
 
 The same options work, for example:
 
