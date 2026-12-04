@@ -70,3 +70,7 @@ fi
 
 # Remove libraries orphaned by the purges above (speech/braille backends).
 DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y
+
+# The root partition on the T420 is small; do not leave downloaded .debs
+# behind after a successful setup.
+apt-get clean
