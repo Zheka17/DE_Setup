@@ -11,6 +11,9 @@ gparted
 gnome-disk-utility
 gnome-system-monitor
 
+# Bluetooth
+blueman
+
 # Remote & Transfer
 remmina
 remmina-plugin-rdp

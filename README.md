@@ -25,6 +25,15 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
 - Speech Dispatcher, Orca, eSpeak, BRLTTY/XBrlAPI, and their background
   helpers are purged.  GTK's `at-spi2-core` stays because applications link
   against it.
+- `blueman` provides the graphical Bluetooth manager; `bluez` and
+  `bluez-obexd` are pulled in as dependencies.  The laptop profile also
+  installs `bluez-firmware` (Broadcom/ST); Intel Bluetooth firmware comes
+  with `firmware-iwlwifi`.
+- zram is always enabled.  The disk swapfile is capped so at least 1 GiB stays
+  free on `/`; hibernation is configured only when the swap area is at least
+  as large as RAM.
+- Shell aliases and the OpenCode/Hetzner convenience variables live in
+  `~/.bashrc.d/90-local.sh`, sourced from `~/.bashrc`.
 
 ## Fresh install
 
@@ -62,6 +71,24 @@ sudo bash install.sh --profile laptop
 
 When `install.sh` is inside a checkout it uses that checkout instead of
 cloning again.
+
+## Update an existing install / move the disk
+
+`install.sh` is intended to be re-run on an existing Debian testing system.
+It updates the checkout, applies the current package lists and configs, and
+does not touch user data outside the managed dotfiles.  This is the
+recommended path when moving an existing SSD to new hardware: boot the new
+machine, run the installer with the matching profile, and reboot.
+
+```bash
+cd ~/DE_Setup
+git pull --ff-only
+sudo bash install.sh --profile laptop
+```
+
+Review the module output for profile-specific packages (for example Intel
+firmware and the T420 TLP settings) and adjust the profile lists if the new
+machine uses different hardware.
 
 ## Install from a copied disk / offline checkout
 

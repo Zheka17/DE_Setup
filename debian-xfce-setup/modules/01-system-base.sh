@@ -177,7 +177,7 @@ update-locale LANG=en_US.UTF-8
 
 # --- Configuration Variables ---
 SWAPFILE_PATH="/swapfile"
-SWAPFILE_SIZE_GB=6        # Static 6GB for reliable 4GB RAM hibernation
+SWAPFILE_SIZE_GB=6        # Preferred size; capped to leave 1 GiB free on /
 DISK_SWAP_PRIORITY=-2
 TMPFS_SIZE="512M"
 
@@ -214,51 +214,78 @@ if [[ -n "${EXISTING_SWAP}" ]]; then
             ;;
     esac
 else
-    echo "    No disk swap found. Creating static ${SWAPFILE_SIZE_GB}G ${SWAPFILE_PATH}..."
-    if [[ ! -f "${SWAPFILE_PATH}" ]]; then
-        dd if=/dev/zero of="${SWAPFILE_PATH}" bs=1G count="${SWAPFILE_SIZE_GB}" status=progress
+    # Never fill the root filesystem: keep at least 1 GiB free.  The old
+    # fixed 6 GiB allocation aborted setup on small (14 GiB) root partitions.
+    AVAIL_GB=$(( $(df -B1 --output=avail / | tail -1) / 1024 / 1024 / 1024 ))
+    CREATE_GB=${SWAPFILE_SIZE_GB}
+    if (( AVAIL_GB - 1 < CREATE_GB )); then
+        CREATE_GB=$(( AVAIL_GB - 1 ))
+    fi
+
+    if (( CREATE_GB < 1 )); then
+        echo "    Warning: only ${AVAIL_GB}G free on /; skipping disk swap." >&2
+    else
+        echo "    No disk swap found. Creating ${CREATE_GB}G ${SWAPFILE_PATH}..."
+        if [[ -f "${SWAPFILE_PATH}" ]]; then
+            # A previous interrupted run may have left a partial file; it is
+            # not a valid swap area, so recreate it.
+            swapoff "${SWAPFILE_PATH}" 2>/dev/null || true
+            rm -f "${SWAPFILE_PATH}"
+        fi
+        if ! fallocate -l "${CREATE_GB}G" "${SWAPFILE_PATH}" 2>/dev/null; then
+            dd if=/dev/zero of="${SWAPFILE_PATH}" bs=1G count="${CREATE_GB}" status=progress
+        fi
         chmod 0600 "${SWAPFILE_PATH}"
         mkswap "${SWAPFILE_PATH}"
-    fi
-    if ! grep -q "^${SWAPFILE_PATH}[[:space:]]" /proc/swaps; then
         swapon "${SWAPFILE_PATH}"
-    fi
-    echo "${SWAPFILE_PATH}  none  swap  sw,pri=${DISK_SWAP_PRIORITY}  0  0" >> /etc/fstab
+        echo "${SWAPFILE_PATH}  none  swap  sw,pri=${DISK_SWAP_PRIORITY}  0  0" >> /etc/fstab
 
-    RESUME_UUID=$(findmnt -no UUID -T "${SWAPFILE_PATH}") || true
-    RESUME_OFFSET=$(filefrag -v "${SWAPFILE_PATH}" | awk '$1=="0:" {print substr($4, 1, length($4)-2)}') || true
+        # Hibernation needs swap at least as large as RAM.  Round RAM up.
+        RAM_GB=$(( ($(awk '/^MemTotal:/ {print $2}' /proc/meminfo) + 1048575) / 1048576 ))
+        if (( CREATE_GB >= RAM_GB )); then
+            RESUME_UUID=$(findmnt -no UUID -T "${SWAPFILE_PATH}") || true
+            RESUME_OFFSET=$(filefrag -v "${SWAPFILE_PATH}" | awk '$1=="0:" {print substr($4, 1, length($4)-2)}') || true
+        else
+            echo "    Warning: ${CREATE_GB}G swap < ${RAM_GB}G RAM; hibernation stays disabled." >&2
+        fi
+    fi
 fi
 
 echo "==> [01] Wiring up hibernation (initramfs + GRUB)..."
-if [[ -n "${RESUME_UUID}" ]]; then
-    install -d /etc/initramfs-tools/conf.d
-    echo "RESUME=UUID=${RESUME_UUID}" > /etc/initramfs-tools/conf.d/resume
 
-    GRUB_ADD="${GRUB_EXTRA_ARGS} resume=UUID=${RESUME_UUID}"
-    if [[ -n "${RESUME_OFFSET}" ]]; then
-        GRUB_ADD="${GRUB_ADD} resume_offset=${RESUME_OFFSET}"
-    fi
+set_grub_cmdline() {
+    local add="$1" cmdline new
+    # Strip parameters this script owns, then append the current values.
+    # This keeps re-runs from accumulating duplicate/stale arguments.
+    cmdline=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)".*/\1/p' /etc/default/grub)
+    cmdline=$(printf '%s\n' "${cmdline}" | sed -E 's/[[:space:]]*(mitigations=[^[:space:]]*|zswap\.enabled=[^[:space:]]*|resume=[^[:space:]]*|resume_offset=[0-9]+)//g; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g')
+    new="${cmdline:+${cmdline} }${add}"
 
-    if [[ -f /etc/default/grub ]]; then
-        # Strip parameters this script owns, then append the current values.
-        # This keeps re-runs from accumulating duplicate/stale arguments.
-        GRUB_CMDLINE=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)".*/\1/p' /etc/default/grub)
-        GRUB_CMDLINE=$(printf '%s\n' "${GRUB_CMDLINE}" | sed -E 's/[[:space:]]*(mitigations=[^[:space:]]*|zswap\.enabled=[^[:space:]]*|resume=[^[:space:]]*|resume_offset=[0-9]+)//g; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g')
-        NEW_CMDLINE="${GRUB_CMDLINE:+${GRUB_CMDLINE} }${GRUB_ADD}"
-
-        if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
-            sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"${NEW_CMDLINE}\"|" /etc/default/grub
-        else
-            printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "${NEW_CMDLINE}" >> /etc/default/grub
-        fi
+    if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then
+        sed -i "s|^GRUB_CMDLINE_LINUX_DEFAULT=.*|GRUB_CMDLINE_LINUX_DEFAULT=\"${new}\"|" /etc/default/grub
     else
-        echo "    Warning: /etc/default/grub not found; skipping kernel cmdline update." >&2
+        printf 'GRUB_CMDLINE_LINUX_DEFAULT="%s"\n' "${new}" >> /etc/default/grub
     fi
+}
 
+if [[ -f /etc/default/grub ]]; then
+    if [[ -n "${RESUME_UUID}" ]]; then
+        install -d /etc/initramfs-tools/conf.d
+        echo "RESUME=UUID=${RESUME_UUID}" > /etc/initramfs-tools/conf.d/resume
+        GRUB_ADD="${GRUB_EXTRA_ARGS} resume=UUID=${RESUME_UUID}"
+        if [[ -n "${RESUME_OFFSET}" ]]; then
+            GRUB_ADD="${GRUB_ADD} resume_offset=${RESUME_OFFSET}"
+        fi
+        set_grub_cmdline "${GRUB_ADD}"
+    else
+        echo "    No usable hibernation swap; clearing stale resume settings."
+        rm -f /etc/initramfs-tools/conf.d/resume
+        set_grub_cmdline "${GRUB_EXTRA_ARGS}"
+    fi
     update-initramfs -u -k all
     update-grub
 else
-    echo "    Warning: Could not determine swap UUID for hibernation." >&2
+    echo "    Warning: /etc/default/grub not found; skipping kernel cmdline update." >&2
 fi
 
 echo "==> [01] Capping /tmp tmpfs (${TMPFS_SIZE}, noatime)..."
@@ -280,6 +307,9 @@ sysctl --system >/dev/null
 # fstrim.timer (util-linux) and earlyoom are already enabled by their packages.
 systemctl daemon-reload
 systemctl start systemd-zram-setup@zram0.service || true
+if ! swapon --show=NAME --noheadings 2>/dev/null | grep -qx '/dev/zram0'; then
+    echo "    Warning: /dev/zram0 is not active; check zram-generator." >&2
+fi
 
 echo "==> [01] Optimizing fstab mount options & auto-mounting LABEL=DATA..."
 # Switch relatime/defaults on root to include noatime safely (keeps ext4 default data=ordered)

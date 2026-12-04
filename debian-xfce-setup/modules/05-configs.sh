@@ -11,6 +11,31 @@ install -Dm644 "$SCRIPT_DIR/configs/etc/apt/apt.conf.d/99apt-listbugs-local" \
 install -Dm644 "$SCRIPT_DIR/configs/etc/apt/listchanges.conf.d/99-local.conf" \
   /etc/apt/listchanges.conf.d/99-local.conf
 
+echo "==> [05] Deploying shell customizations..."
+install -Dm644 "$SCRIPT_DIR/configs/home/.bashrc.d/90-local.sh" \
+  "$TARGET_HOME/.bashrc.d/90-local.sh"
+
+BASHRC="$TARGET_HOME/.bashrc"
+if [[ ! -f "$BASHRC" ]]; then
+  install -m 0644 /etc/skel/.bashrc "$BASHRC"
+fi
+
+# Replace the managed block on every run so updated customizations land
+# without duplicating it.
+sed -i '/^# >>> debian-xfce-setup >>>$/,/^# <<< debian-xfce-setup <<<$/d' "$BASHRC"
+cat >> "$BASHRC" <<'EOF'
+
+# >>> debian-xfce-setup >>>
+if [ -d "$HOME/.bashrc.d" ]; then
+  for _de_setup_rc in "$HOME"/.bashrc.d/*.sh; do
+    [ -r "$_de_setup_rc" ] && . "$_de_setup_rc"
+  done
+  unset _de_setup_rc
+fi
+# <<< debian-xfce-setup <<<
+EOF
+chown "$TARGET_USER:$TARGET_USER" "$BASHRC" "$TARGET_HOME/.bashrc.d/90-local.sh"
+
 echo "==> [05] Deploying xsct helper, systemd user timers, and XFCE configs..."
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/daynight-temp" \
   "$TARGET_HOME/.local/bin/daynight-temp"
@@ -55,5 +80,5 @@ EOF
 install -d "$USER_SYSTEMD/timers.target.wants"
 ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
 
-chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config"
+chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config" "$TARGET_HOME/.bashrc.d"
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
