@@ -78,6 +78,15 @@ for f in blueman.desktop polkit-mate-authentication-agent-1.desktop remmina-appl
   install -Dm644 "$SCRIPT_DIR/configs/home/.config/autostart/$f" "$AUTOSTART_DST/$f"
 done
 
+echo "==> [05] Deploying Test Hibernation desktop launcher..."
+install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/test-hibernate.sh" \
+  "$TARGET_HOME/.local/bin/test-hibernate.sh"
+install -d "$TARGET_HOME/Desktop"
+sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
+  "$SCRIPT_DIR/configs/home/Desktop/Test-Hibernation.desktop" \
+  > "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
+chmod 0755 "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
+
 echo "==> [05] Deploying mpv configuration (quality-menu script + bindings)..."
 install -Dm644 "$SCRIPT_DIR/configs/home/.config/mpv/input.conf" \
   "$TARGET_HOME/.config/mpv/input.conf"
@@ -129,4 +138,5 @@ install -d "$USER_SYSTEMD/timers.target.wants"
 ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
 
 chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config" "$TARGET_HOME/.bashrc.d"
+chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" 2>/dev/null || true
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"

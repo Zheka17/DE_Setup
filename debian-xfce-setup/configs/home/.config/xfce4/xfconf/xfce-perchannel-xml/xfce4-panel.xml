@@ -19,7 +19,9 @@
       <property name="length" type="double" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="enable-struts" type="bool" value="true"/>
-      <property name="size" type="uint" value="36"/>
+      <!-- size 32 = ~11% shorter than 36; actual window height is 34px
+           including borders, and the published strut follows it. -->
+      <property name="size" type="uint" value="32"/>
       <property name="icon-size" type="uint" value="24"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="1"/>
@@ -44,7 +46,8 @@
       <property name="length" type="double" value="40"/>
       <property name="length-adjust" type="bool" value="true"/>
       <property name="position-locked" type="bool" value="true"/>
-      <property name="size" type="uint" value="48"/>
+      <!-- 48 -> 43 (~10% shorter; icons stay 32). -->
+      <property name="size" type="uint" value="43"/>
       <property name="icon-size" type="uint" value="32"/>
       <property name="autohide-behavior" type="uint" value="1"/>
       <property name="autohide-size" type="uint" value="2"/>

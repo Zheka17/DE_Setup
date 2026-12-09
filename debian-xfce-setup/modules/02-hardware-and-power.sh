@@ -34,6 +34,13 @@ else
   install -Dm644 "$SCRIPT_DIR/configs/etc/tlp.d/01-t420-powersave.conf" \
     /etc/tlp.d/01-t420-powersave.conf
 
+  # Lid close: suspend now, hibernate after 2h suspended (see the drop-in).
+  # Works because xfce4-power-manager.xml sets logind-handle-lid-switch=true,
+  # so xfpm no longer inhibits logind's lid handling.  Takes effect at the
+  # next systemd-logind start (reboot); deliberately not restarted here.
+  install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/logind.conf.d/10-suspend-then-hibernate.conf" \
+    /etc/systemd/logind.conf.d/10-suspend-then-hibernate.conf
+
   # --- Unused devices off (Sierra WWAN, Bluetooth radio, SD/FireWire) ---
   # blacklist-laptop.conf blocks the WWAN/FireWire/SD drivers; the service
   # additionally rfkill-blocks and USB-unbinds the Sierra card, because

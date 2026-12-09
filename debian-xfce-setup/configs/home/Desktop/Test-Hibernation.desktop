@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Test Hibernation
+Comment=Hibernate now and log whether resume works
+Exec=__TARGET_HOME__/.local/bin/test-hibernate.sh
+Icon=system-suspend-hibernate
+Terminal=true
+Categories=System;Utility;

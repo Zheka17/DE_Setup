@@ -320,6 +320,11 @@ install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/zram-generator.conf" /etc/system
 install -Dm644 "$SCRIPT_DIR/configs/etc/sysctl.d/99-workstation.conf" /etc/sysctl.d/99-workstation.conf
 sysctl --system >/dev/null
 
+# earlyoom tuned for small RAM + large swap (see configs/etc/default/earlyoom):
+# stock thresholds almost never fire when swap is ~10GB and mostly free.
+install -Dm644 "$SCRIPT_DIR/configs/etc/default/earlyoom" /etc/default/earlyoom
+systemctl restart earlyoom 2>/dev/null || true
+
 # fstrim.timer (util-linux) and earlyoom are already enabled by their packages.
 systemctl daemon-reload
 systemctl start systemd-zram-setup@zram0.service || true

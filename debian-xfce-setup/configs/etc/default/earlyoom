@@ -1,0 +1,28 @@
+# Default settings for earlyoom. This file is sourced by /bin/sh from
+# /etc/init.d/earlyoom or by systemd from earlyoom.service.
+
+# Options to pass to earlyoom
+
+# Examples:
+
+# Print memory report every minute instead of every hour
+# EARLYOOM_ARGS="-r 60"
+
+# Available minimum memory 5%
+# EARLYOOM_ARGS="-m 5"
+
+# Available minimum memory 15% and free minimum swap 5%
+# EARLYOOM_ARGS="-m 15 -s 5"
+
+# Avoid killing processes whose name matches this regexp
+# EARLYOOM_ARGS="--avoid '(^|/)(init|X|sshd|firefox)$'"
+
+# See more at `earlyoom -h'
+
+# debian-xfce-setup (deployed by module 01): stock defaults require BOTH
+# mem avail and free swap to run dry (SIGTERM <=10%/<=10%, SIGKILL
+# <=5%/<=5%).  With ~10GB of swap (zram + disk) free-swap essentially
+# never drops that low, so earlyoom could never fire.  -m 10,5 -s 100,100
+# makes RAM pressure alone the trigger: SIGTERM at mem avail <=10%,
+# SIGKILL at <=5% (both stages mem-driven; % of user mem, ~3.1GB on 4GB).
+EARLYOOM_ARGS="-r 3600 -m 10,5 -s 100,100 --avoid '(^|/)(Xorg|xfwm4|xfce4-session|xfconfd|polkitd|upowerd|systemd)$'"

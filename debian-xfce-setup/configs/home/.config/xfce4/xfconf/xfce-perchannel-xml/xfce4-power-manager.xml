@@ -29,5 +29,6 @@
     <property name="sleep-button-action" type="uint" value="5"/>
     <property name="battery-button-action" type="uint" value="3"/>
     <property name="profile-on-ac" type="string" value="balanced"/>
+    <property name="logind-handle-lid-switch" type="bool" value="true"/>
   </property>
 </channel>
