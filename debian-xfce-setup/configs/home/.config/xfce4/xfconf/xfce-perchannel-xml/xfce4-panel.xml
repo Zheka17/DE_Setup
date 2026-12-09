@@ -6,11 +6,19 @@
     <value type="int" value="2"/>
     <property name="panel-1" type="empty">
       <!-- Main panel: the former bottom panel, moved to the top.
-           p=0 = top-left horizontal, full width.  The terminal launcher
-           (old plugin-12) moved to panel-2, see below. -->
-      <property name="position" type="string" value="p=0;x=0;y=0"/>
+           In xfce4-panel 4.20 the p= value is a SnapPosition enum
+           (NONE=0, E=1, NE=2, EC=3, SE=4, W=5, NW=6, WC=7, SW=8, NC=9,
+           SC=10, N=11, S=12), NOT the old clockwise position numbering.
+           p=6 (NW) = top-left horizontal, full width, snapped to the top
+           edge so the panel publishes a _NET_WM_STRUT_PARTIAL and
+           maximized windows stop below it.  p=0 would be "floating"
+           (SNAP_POSITION_NONE): no strut, windows slide under the panel
+           (verified live - workarea must read 0,38,1600,862).
+           The terminal launcher (old plugin-12) moved to panel-2. -->
+      <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="length" type="double" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
+      <property name="enable-struts" type="bool" value="true"/>
       <property name="size" type="uint" value="36"/>
       <property name="icon-size" type="uint" value="24"/>
       <property name="plugin-ids" type="array">
@@ -28,11 +36,10 @@
     </property>
     <property name="panel-2" type="empty">
       <!-- App-launcher dock: bottom-center, auto-width, hides intelligently.
-           Verified empirically on xfce4-panel 4.20 (1600x900): position
-           p=10;x=0;y=0 lands at bottom-center, and autohide-behavior=1 is
-           "Intelligently" (hidden only while a window covers it; 2 would
-           be "Always").  The numbering is NOT the clockwise 0-11 sequence
-           one might expect - do not "fix" p=10 back to p=7 (left-center). -->
+           p=10 = SNAP_POSITION_SC (bottom-center) in the 4.20 snap enum
+           (see panel-1 comment); autohide-behavior=1 is "Intelligently"
+           (hidden only while a window covers it; 2 would be "Always").
+           Both verified empirically on xfce4-panel 4.20.8 / 1600x900. -->
       <property name="position" type="string" value="p=10;x=0;y=0"/>
       <property name="length" type="double" value="40"/>
       <property name="length-adjust" type="bool" value="true"/>
