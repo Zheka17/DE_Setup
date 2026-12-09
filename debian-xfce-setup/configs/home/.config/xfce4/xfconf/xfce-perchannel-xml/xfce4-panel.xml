@@ -13,7 +13,7 @@
            edge so the panel publishes a _NET_WM_STRUT_PARTIAL and
            maximized windows stop below it.  p=0 would be "floating"
            (SNAP_POSITION_NONE): no strut, windows slide under the panel
-           (verified live - workarea must read 0,38,1600,862).
+           (verified live - workarea must read 0,34,1600,866 at size 32).
            The terminal launcher (old plugin-12) moved to panel-2. -->
       <property name="position" type="string" value="p=6;x=0;y=0"/>
       <property name="length" type="double" value="100"/>
@@ -37,32 +37,48 @@
       </property>
     </property>
     <property name="panel-2" type="empty">
-      <!-- App-launcher dock: bottom-center, auto-width, hides intelligently.
-           p=10 = SNAP_POSITION_SC (bottom-center) in the 4.20 snap enum
-           (see panel-1 comment); autohide-behavior=1 is "Intelligently"
-           (hidden only while a window covers it; 2 would be "Always").
-           Both verified empirically on xfce4-panel 4.20.8 / 1600x900. -->
+      <!-- App-launcher dock, user-adjusted live (2026-12-09) and reflected
+           here verbatim: bottom-center (p=10 = SNAP_POSITION_SC in the
+           4.20 snap enum, see panel-1 comment), fixed length 26.4375%
+           (423px on 1600x900), always-hidden (autohide-behavior=2;
+           appears only when the mouse reaches the bottom edge), solid
+           background color with 4px border, unlocked, size 40 + borders
+           = 48px window, icons 38.  Launcher order: htop, settings,
+           file manager, remmina, terminal, chrome, onlyoffice,
+           mousepad (plugin-10), opencode. -->
       <property name="position" type="string" value="p=10;x=0;y=0"/>
-      <property name="length" type="double" value="40"/>
-      <property name="length-adjust" type="bool" value="true"/>
-      <property name="position-locked" type="bool" value="true"/>
-      <!-- 48 -> 43 (~10% shorter; icons stay 32). -->
-      <property name="size" type="uint" value="43"/>
-      <property name="icon-size" type="uint" value="32"/>
-      <property name="autohide-behavior" type="uint" value="1"/>
+      <property name="length" type="double" value="26.437500000000004"/>
+      <property name="length-adjust" type="bool" value="false"/>
+      <property name="position-locked" type="bool" value="false"/>
+      <property name="size" type="uint" value="40"/>
+      <property name="icon-size" type="uint" value="38"/>
+      <property name="autohide-behavior" type="uint" value="2"/>
       <property name="autohide-size" type="uint" value="2"/>
       <property name="plugin-ids" type="array">
         <value type="int" value="30"/>
-        <value type="int" value="31"/>
-        <value type="int" value="32"/>
-        <value type="int" value="33"/>
-        <value type="int" value="34"/>
-        <value type="int" value="35"/>
         <value type="int" value="36"/>
+        <value type="int" value="32"/>
+        <value type="int" value="34"/>
+        <value type="int" value="31"/>
+        <value type="int" value="33"/>
+        <value type="int" value="35"/>
+        <value type="int" value="10"/>
         <value type="int" value="37"/>
       </property>
+      <property name="mode" type="uint" value="0"/>
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.23921568627450981"/>
+        <value type="double" value="0.2196078431372549"/>
+        <value type="double" value="0.27450980392156865"/>
+        <value type="double" value="1"/>
+      </property>
+      <property name="border-width" type="uint" value="4"/>
+      <property name="nrows" type="uint" value="1"/>
     </property>
-    <property name="dark-mode" type="bool" value="true"/>
+    <!-- User turned global panel dark-mode off while adjusting panel-2
+         (its own solid background replaces it there). -->
+    <property name="dark-mode" type="bool" value="false"/>
   </property>
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu">
@@ -101,10 +117,12 @@
       <property name="multimedia-keys-to-all" type="bool" value="true"/>
       <property name="known-players" type="string" value="Chrome"/>
     </property>
-    <!-- Panel-2 launchers (files in ~/.config/xfce4/panel/launcher-3x/).
+    <!-- Panel-2 launchers (files in ~/.config/xfce4/panel/launcher-*/).
          30 htop, 31 terminal, 32 file manager, 33 chrome, 34 remmina,
          35 onlyoffice, 36 xfce settings, 37 opencode (__OPENCODE_BIN__
-         placeholder is resolved by module 05 / apply-t420-live.sh). -->
+         placeholder is resolved by module 05 / apply-t420-live.sh),
+         10 mousepad (added by user; numeric filename as created by the
+         panel GUI).  Dock order is in panel-2/plugin-ids above. -->
     <property name="plugin-30" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="htop.desktop"/>
@@ -143,6 +161,11 @@
     <property name="plugin-37" type="string" value="launcher">
       <property name="items" type="array">
         <value type="string" value="opencode.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-10" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="17968311091.desktop"/>
       </property>
     </property>
   </property>
