@@ -33,6 +33,12 @@ fi
 EOF
 chown "$TARGET_USER:$TARGET_USER" "$BASHRC" "$TARGET_HOME/.bashrc.d/90-local.sh"
 
+echo "==> [05] Deploying journal size cap (500M; takes effect on next boot)..."
+# Not restarted here: this module may run in an installer/chroot
+# environment where the target journald is not running.
+install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/journald.conf.d/10-size-cap.conf" \
+  /etc/systemd/journald.conf.d/10-size-cap.conf
+
 echo "==> [05] Deploying xsct helper, systemd user timers, and XFCE configs..."
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/daynight-temp" \
   "$TARGET_HOME/.local/bin/daynight-temp"
