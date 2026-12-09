@@ -113,6 +113,19 @@ else
   echo "==> [06] mate-polkit is not installed."
 fi
 
+# No printing expected in the near term: mask the CUPS stack so cupsd /
+# cups-browsed don't start at boot (cups.socket activation would revive
+# cupsd on demand, hence masking the socket too).  Packages and any
+# /etc/cups configuration stay in place; bring printing back with:
+#   sudo systemctl unmask cups.socket cups.service cups-browsed.service
+#   sudo systemctl enable --now cups.socket cups-browsed.service
+# avahi-daemon is left alone (mDNS .local names, not printer-specific).
+echo "==> [06] Masking CUPS printer stack (cups.socket/cups.service/cups-browsed)..."
+for _u in cups-browsed.service cups.service cups.socket; do
+  systemctl stop "$_u" 2>/dev/null || true
+  systemctl mask "$_u" 2>/dev/null || true
+done
+
 # Remove libraries orphaned by the purges above (speech/braille backends).
 DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y
 
