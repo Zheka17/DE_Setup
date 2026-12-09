@@ -3,3 +3,11 @@
 # enabled WWAN for this session (~/.local/bin/toggle-wwan.sh creates
 # /run/t420-wwan-enabled, which the helper checks first).
 ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="1199", ATTRS{idProduct}=="9013", TAG+="systemd", ENV{SYSTEMD_WANTS}="t420-unused-devices-off.service"
+
+# The tpacpi_wwan_sw rfkill switch may only register - or NetworkManager
+# may unblock it - AFTER the boot service already ran (observed on the
+# 2026-12-09 reboot: service exited 0 at 18:16:10 yet WWAN ended
+# unblocked).  Re-assert the block on any rfkill wwan add/change; the
+# helper is idempotent and honors the toggle-wwan sentinel, and setting
+# an already-blocked state generates no further change event.
+ACTION=="add|change", SUBSYSTEM=="rfkill", ATTR{type}=="wwan", RUN+="/usr/local/lib/t420-unused-devices-off.sh"
