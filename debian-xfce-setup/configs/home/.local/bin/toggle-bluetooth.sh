@@ -10,6 +10,8 @@ RFKILL=/usr/sbin/rfkill
 if [[ -e $SENTINEL ]]; then
   sudo systemctl disable --now bluetooth.service 2>/dev/null || true
   sudo systemctl mask bluetooth.service 2>/dev/null || true
+  sudo systemctl stop blueman-mechanism.service 2>/dev/null || true
+  sudo systemctl mask blueman-mechanism.service 2>/dev/null || true
   sudo "$RFKILL" block bluetooth 2>/dev/null || true
   pkill -f blueman-applet 2>/dev/null || true
   sudo rm -f "$SENTINEL"
@@ -18,6 +20,7 @@ else
   sudo touch "$SENTINEL"
   sudo systemctl unmask bluetooth.service
   sudo systemctl start bluetooth.service
+  sudo systemctl unmask blueman-mechanism.service 2>/dev/null || true
   sudo "$RFKILL" unblock bluetooth
   if command -v blueman-applet >/dev/null 2>&1; then
     pgrep -f blueman-applet >/dev/null || (blueman-applet &)

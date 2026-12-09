@@ -40,6 +40,8 @@ else
   # next systemd-logind start (reboot); deliberately not restarted here.
   install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/logind.conf.d/10-suspend-then-hibernate.conf" \
     /etc/systemd/logind.conf.d/10-suspend-then-hibernate.conf
+  install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/sleep.conf.d/10-suspend-then-hibernate.conf" \
+    /etc/systemd/sleep.conf.d/10-suspend-then-hibernate.conf
 
   # --- Unused devices off (Sierra WWAN, Bluetooth radio, SD/FireWire) ---
   # blacklist-laptop.conf blocks the WWAN/FireWire/SD drivers; the service
@@ -82,6 +84,11 @@ else
   # blueman's tray applet is additionally not autostarted (module 05).
   systemctl disable --now bluetooth.service 2>/dev/null || true
   systemctl mask bluetooth.service
+  # blueman-mechanism is enabled (starts every boot, ~64MB peak, then idles
+  # out after 30s) even though the applet is hidden and BT/radio are off.
+  # Mask it too; toggle-bluetooth.sh unmasks it on BT enable.
+  systemctl stop blueman-mechanism.service 2>/dev/null || true
+  systemctl mask blueman-mechanism.service 2>/dev/null || true
 
   # tlp.service and tlp-pd.service are enabled/started by their packages;
   # tlp start applies the configuration that was just installed.
