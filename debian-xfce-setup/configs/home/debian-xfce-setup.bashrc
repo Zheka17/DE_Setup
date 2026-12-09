@@ -1,5 +1,7 @@
 # Shell customizations managed by DE_Setup.
-# Sourced from ~/.bashrc by the block installed by module 05.
+# Module 05 inlines this file into ~/.bashrc between the
+# "# >>> debian-xfce-setup >>>" / "# <<< debian-xfce-setup <<<" markers
+# (everything lives in .bashrc; no separate rc directory on the target).
 
 alias s='sudo'
 alias upd='sudo apt update'

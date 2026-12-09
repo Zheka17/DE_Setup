@@ -8,30 +8,24 @@ install -Dm644 "$SCRIPT_DIR/configs/etc/X11/xorg.conf.d/00-keyboard.conf" \
 # apt-listbugs/apt-listchanges are intentionally NOT installed any more
 # (see base.list and the purge in module 06), so no apt config is deployed.
 
-echo "==> [05] Deploying shell customizations..."
-install -Dm644 "$SCRIPT_DIR/configs/home/.bashrc.d/90-local.sh" \
-  "$TARGET_HOME/.bashrc.d/90-local.sh"
-
+echo "==> [05] Deploying shell customizations into .bashrc..."
 BASHRC="$TARGET_HOME/.bashrc"
 if [[ ! -f "$BASHRC" ]]; then
   install -m 0644 /etc/skel/.bashrc "$BASHRC"
 fi
 
 # Replace the managed block on every run so updated customizations land
-# without duplicating it.
+# without duplicating it. Everything lives in .bashrc itself; the legacy
+# ~/.bashrc.d/90-local.sh layout (a sourcing loop) is removed.
 sed -i '/^# >>> debian-xfce-setup >>>$/,/^# <<< debian-xfce-setup <<<$/d' "$BASHRC"
-cat >> "$BASHRC" <<'EOF'
-
-# >>> debian-xfce-setup >>>
-if [ -d "$HOME/.bashrc.d" ]; then
-  for _de_setup_rc in "$HOME"/.bashrc.d/*.sh; do
-    [ -r "$_de_setup_rc" ] && . "$_de_setup_rc"
-  done
-  unset _de_setup_rc
-fi
-# <<< debian-xfce-setup <<<
-EOF
-chown "$TARGET_USER:$TARGET_USER" "$BASHRC" "$TARGET_HOME/.bashrc.d/90-local.sh"
+rm -f "$TARGET_HOME/.bashrc.d/90-local.sh"
+rmdir --ignore-fail-on-non-empty "$TARGET_HOME/.bashrc.d" 2>/dev/null || true
+{
+  printf '\n# >>> debian-xfce-setup >>>\n'
+  cat "$SCRIPT_DIR/configs/home/debian-xfce-setup.bashrc"
+  printf '# <<< debian-xfce-setup <<<\n'
+} >> "$BASHRC"
+chown "$TARGET_USER:$TARGET_USER" "$BASHRC"
 
 echo "==> [05] Deploying journal size cap (500M; takes effect on next boot)..."
 # Not restarted here: this module may run in an installer/chroot
@@ -64,7 +58,7 @@ for launcher_dir in "$SCRIPT_DIR/configs/home/.config/xfce4/panel"/launcher-*; d
 done
 shopt -u nullglob
 # The desktop session PATH does not include ~/.opencode/bin (only shells
-# get it via .bashrc.d), so the OpenCode launcher needs an absolute path.
+# get it via .bashrc), so the OpenCode launcher needs an absolute path.
 OPENCODE_BIN="$TARGET_HOME/.opencode/bin/opencode"
 if [[ ! -x $OPENCODE_BIN ]]; then
   OPENCODE_BIN=$(command -v opencode || echo opencode)
@@ -143,6 +137,6 @@ EOF
 install -d "$USER_SYSTEMD/timers.target.wants"
 ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
 
-chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config" "$TARGET_HOME/.bashrc.d"
+chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config"
 chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" 2>/dev/null || true
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
