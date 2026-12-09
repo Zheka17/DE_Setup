@@ -59,6 +59,23 @@ else
   systemctl daemon-reload
   udevadm control --reload-rules 2>/dev/null || true
 
+  # Display brightness by power source (BAT 70% / AC 90%) via udev events
+  # only - no daemon.  TLP 1.10 dropped BRIGHTNESS_ON_AC/BAT, and xfpm
+  # never applies a level at boot/switch (its brightness-on-* values are
+  # idle-dimming timeouts, brightness-switch is the ACPI hotkey toggle).
+  echo "==> [02] Installing brightness-by-power-source udev rule (BAT 70% / AC 90%)..."
+  install -Dm755 "$SCRIPT_DIR/configs/usr/local/lib/set-brightness-by-power.sh" \
+    /usr/local/lib/set-brightness-by-power.sh
+  install -Dm644 "$SCRIPT_DIR/configs/etc/udev/rules.d/99-t420-brightness.rules" \
+    /etc/udev/rules.d/99-t420-brightness.rules
+  udevadm control --reload-rules 2>/dev/null || true
+  # systemd-backlight would otherwise restore its saved value at boot and
+  # race this rule; mask it for the T420's acpi_video0 device when present.
+  if [[ -d /sys/class/backlight/acpi_video0 ]]; then
+    systemctl mask 'systemd-backlight@acpi_video0' || true
+  fi
+  /usr/local/lib/set-brightness-by-power.sh || true
+
   # Bluetooth is off by default: mask the service entirely (stronger than
   # rfkill alone).  ~/.local/bin/toggle-bluetooth.sh unmasks/starts it and
   # unblocks the radio for one session; a reboot restores the masked state.

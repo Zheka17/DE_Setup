@@ -1,0 +1,7 @@
+# Display brightness by power source (BAT 70% / AC 90%), applied by
+# /usr/local/lib/set-brightness-by-power.sh:
+#  - when a backlight device appears (boot)
+#  - when the AC adapter online state changes (plug/unplug)
+# Event-driven only - no daemon is started and nothing polls.
+ACTION=="add", SUBSYSTEM=="backlight", RUN+="/usr/local/lib/set-brightness-by-power.sh"
+ACTION=="add|change", SUBSYSTEM=="power_supply", ATTR{type}=="Mains", RUN+="/usr/local/lib/set-brightness-by-power.sh"
