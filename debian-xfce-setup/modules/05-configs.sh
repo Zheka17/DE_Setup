@@ -78,6 +78,12 @@ for f in blueman.desktop polkit-mate-authentication-agent-1.desktop remmina-appl
   install -Dm644 "$SCRIPT_DIR/configs/home/.config/autostart/$f" "$AUTOSTART_DST/$f"
 done
 
+echo "==> [05] Deploying GTK menu colors (match panel-1 solid background #DEDDDA)..."
+install -Dm644 "$SCRIPT_DIR/configs/home/.config/gtk-3.0/gtk.css" \
+  "$TARGET_HOME/.config/gtk-3.0/gtk.css"
+install -Dm644 "$SCRIPT_DIR/configs/home/.config/gtk-4.0/gtk.css" \
+  "$TARGET_HOME/.config/gtk-4.0/gtk.css"
+
 echo "==> [05] Deploying Test Hibernation desktop launcher..."
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/test-hibernate.sh" \
   "$TARGET_HOME/.local/bin/test-hibernate.sh"

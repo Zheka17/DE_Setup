@@ -1,0 +1,13 @@
+/* XFCE menus match the xfce4-panel panel-1 solid background (#DEDDDA,
+   rgb 222,221,218 - see xfce4-panel.xml panel-1/background-rgba).
+   Deployed by debian-xfce-setup module 05.
+   Whisker selectors per whisker source: window class "whiskermenu",
+   launcher views class "launchers", panes "launchers-pane"/"categories". */
+menu,
+popover,
+.whiskermenu,
+.whiskermenu .launchers,
+.whiskermenu .launchers-pane,
+.whiskermenu .categories {
+  background-color: #deddda;
+}

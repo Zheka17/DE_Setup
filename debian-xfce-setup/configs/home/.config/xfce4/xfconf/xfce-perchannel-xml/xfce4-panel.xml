@@ -19,6 +19,15 @@
       <property name="length" type="double" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="enable-struts" type="bool" value="true"/>
+      <!-- Solid background #DEDDDA (user-amended live); XFCE menus are
+           matched to this exact colour via ~/.config/gtk-3.0/gtk.css. -->
+      <property name="background-style" type="uint" value="1"/>
+      <property name="background-rgba" type="array">
+        <value type="double" value="0.87058823529411766"/>
+        <value type="double" value="0.8666666666666667"/>
+        <value type="double" value="0.85490196078431369"/>
+        <value type="double" value="1"/>
+      </property>
       <!-- size 32 = ~11% shorter than 36; actual window height is 34px
            including borders, and the published strut follows it. -->
       <property name="size" type="uint" value="32"/>
@@ -76,9 +85,9 @@
       <property name="border-width" type="uint" value="4"/>
       <property name="nrows" type="uint" value="1"/>
     </property>
-    <!-- User turned global panel dark-mode off while adjusting panel-2
-         (its own solid background replaces it there). -->
-    <property name="dark-mode" type="bool" value="false"/>
+    <!-- Dark-mode back on (user toggled it while amending panel-1's
+         background; panel-1/panel-2 both use solid colours regardless). -->
+    <property name="dark-mode" type="bool" value="true"/>
   </property>
   <property name="plugins" type="empty">
     <property name="plugin-1" type="string" value="whiskermenu">
