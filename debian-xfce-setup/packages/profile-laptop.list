@@ -14,3 +14,7 @@ acpi-support
 brightnessctl
 rfkill
 powertop
+# Userspace tool TLP uses (as /usr/sbin/iw) to enable Wi-Fi powersave
+# on battery (WIFI_PWR_ON_BAT); listed explicitly so a fresh
+# --no-install-recommends setup always has it.
+iw
