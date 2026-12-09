@@ -42,8 +42,8 @@ export WG_DESK_PUB="vs9HaRuk3azBPpXP1PIQRko+KYPPQLFEHpQVOeUnR1A="
 # Clean-up (from AM5 .bashrc): aged backups/apt cache/logs + journal vacuum.
 # The log find is restricted to files/symlinks so aged directories do not
 # make it exit nonzero (which previously skipped the trailing `clear`).
-alias vaclogs='sudo journalctl --vacuum-size=200M'
-alias clean='sudo find /var/backups -atime +50 -mtime +31 -delete && sudo find /var/cache/apt -name "*.deb" -mtime +10 -delete && sudo find /var/log -mindepth 1 \( -type f -o -type l \) -atime +45 -mtime +31 -delete && sudo journalctl --vacuum-size=200M; clear'
+alias vaclogs='sudo journalctl --vacuum-size=300M'
+alias clean='sudo find /var/backups -atime +50 -mtime +31 -delete && sudo find /var/cache/apt -name "*.deb" -mtime +10 -delete && sudo find /var/log -mindepth 1 \( -type f -o -type l \) -atime +45 -mtime +31 -delete && sudo journalctl --vacuum-size=300M; clear'
 
 # Python / uv helpers (from AM5 .bashrc; uv may not be installed yet).
 alias py='python3 '
