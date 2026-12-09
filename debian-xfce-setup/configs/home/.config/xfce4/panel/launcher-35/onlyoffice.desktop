@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=ONLYOFFICE
+Comment=Office documents
+Exec=/usr/bin/onlyoffice-desktopeditors %U
+Icon=onlyoffice-desktopeditors
+Terminal=false
+Categories=Office;

@@ -3,8 +3,12 @@
   <property name="configver" type="int" value="2"/>
   <property name="panels" type="array">
     <value type="int" value="1"/>
+    <value type="int" value="2"/>
     <property name="panel-1" type="empty">
-      <property name="position" type="string" value="p=8;x=0;y=0"/>
+      <!-- Main panel: the former bottom panel, moved to the top.
+           p=0 = top-left horizontal, full width.  The terminal launcher
+           (old plugin-12) moved to panel-2, see below. -->
+      <property name="position" type="string" value="p=0;x=0;y=0"/>
       <property name="length" type="double" value="100"/>
       <property name="position-locked" type="bool" value="true"/>
       <property name="size" type="uint" value="36"/>
@@ -19,11 +23,43 @@
         <value type="int" value="7"/>
         <value type="int" value="8"/>
         <value type="int" value="9"/>
+        <value type="int" value="15"/>
       </property>
     </property>
+    <property name="panel-2" type="empty">
+      <!-- App-launcher dock: bottom-center, auto-width, hides intelligently.
+           Verified empirically on xfce4-panel 4.20 (1600x900): position
+           p=10;x=0;y=0 lands at bottom-center, and autohide-behavior=1 is
+           "Intelligently" (hidden only while a window covers it; 2 would
+           be "Always").  The numbering is NOT the clockwise 0-11 sequence
+           one might expect - do not "fix" p=10 back to p=7 (left-center). -->
+      <property name="position" type="string" value="p=10;x=0;y=0"/>
+      <property name="length" type="double" value="40"/>
+      <property name="length-adjust" type="bool" value="true"/>
+      <property name="position-locked" type="bool" value="true"/>
+      <property name="size" type="uint" value="48"/>
+      <property name="icon-size" type="uint" value="32"/>
+      <property name="autohide-behavior" type="uint" value="1"/>
+      <property name="autohide-size" type="uint" value="2"/>
+      <property name="plugin-ids" type="array">
+        <value type="int" value="30"/>
+        <value type="int" value="31"/>
+        <value type="int" value="32"/>
+        <value type="int" value="33"/>
+        <value type="int" value="34"/>
+        <value type="int" value="35"/>
+        <value type="int" value="36"/>
+        <value type="int" value="37"/>
+      </property>
+    </property>
+    <property name="dark-mode" type="bool" value="true"/>
   </property>
   <property name="plugins" type="empty">
-    <property name="plugin-1" type="string" value="whiskermenu"/>
+    <property name="plugin-1" type="string" value="whiskermenu">
+      <property name="recent" type="array">
+        <value type="string" value="onlyoffice-desktopeditors.desktop"/>
+      </property>
+    </property>
     <property name="plugin-2" type="string" value="separator">
       <property name="style" type="uint" value="0"/>
     </property>
@@ -39,8 +75,65 @@
     <property name="plugin-6" type="string" value="xkb"/>
     <property name="plugin-7" type="string" value="systray">
       <property name="square-icons" type="bool" value="true"/>
+      <property name="known-legacy-items" type="array">
+        <value type="string" value="networkmanager applet"/>
+      </property>
+      <property name="known-items" type="array">
+        <value type="string" value="remmina-icon"/>
+      </property>
     </property>
     <property name="plugin-8" type="string" value="power-manager-plugin"/>
-    <property name="plugin-9" type="string" value="clock"/>
+    <property name="plugin-9" type="string" value="clock">
+      <property name="timezone" type="string" value="Europe/Kyiv"/>
+    </property>
+    <property name="plugin-15" type="string" value="pulseaudio">
+      <property name="enable-keyboard-shortcuts" type="bool" value="true"/>
+      <property name="multimedia-keys-to-all" type="bool" value="true"/>
+      <property name="known-players" type="string" value="Chrome"/>
+    </property>
+    <!-- Panel-2 launchers (files in ~/.config/xfce4/panel/launcher-3x/).
+         30 htop, 31 terminal, 32 file manager, 33 chrome, 34 remmina,
+         35 onlyoffice, 36 xfce settings, 37 opencode (__OPENCODE_BIN__
+         placeholder is resolved by module 05 / apply-t420-live.sh). -->
+    <property name="plugin-30" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="htop.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-31" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="terminal.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-32" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="filemanager.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-33" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="chrome.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-34" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="remmina.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-35" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="onlyoffice.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-36" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="settings.desktop"/>
+      </property>
+    </property>
+    <property name="plugin-37" type="string" value="launcher">
+      <property name="items" type="array">
+        <value type="string" value="opencode.desktop"/>
+      </property>
+    </property>
   </property>
 </channel>

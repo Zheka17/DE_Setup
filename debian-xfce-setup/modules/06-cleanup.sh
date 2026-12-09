@@ -68,6 +68,51 @@ else
   echo "==> [06] Accessibility/TTS packages are not installed."
 fi
 
+# apt-listbugs/apt-listchanges are no longer installed by this setup; purge
+# them if a desktop/live image brought them in (they only add apt prompts).
+APT_HOOK_PKGS=()
+for pkg in apt-listbugs apt-listchanges; do
+  if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null | grep -q 'install ok installed'; then
+    APT_HOOK_PKGS+=("$pkg")
+  fi
+done
+if [[ ${#APT_HOOK_PKGS[@]} -gt 0 ]]; then
+  echo "==> [06] Removing apt hook packages: ${APT_HOOK_PKGS[*]}"
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "${APT_HOOK_PKGS[@]}"
+else
+  echo "==> [06] apt-listbugs/apt-listchanges are not installed."
+fi
+
+# ModemManager: the Sierra WWAN card is deliberately unused (blacklisted in
+# module 02), and NetworkManager only Recommends modemmanager - modules 03
+# uses --no-install-recommends so it never arrives on a fresh setup.  Purge
+# it if an image brought it in, but keep libmm-glib0: NetworkManager itself
+# links against that library.
+if dpkg-query -W -f='${Status}' modemmanager 2>/dev/null | grep -q 'install ok installed'; then
+  echo "==> [06] Removing ModemManager (libmm-glib0 stays - NetworkManager needs it)..."
+  systemctl stop ModemManager.service 2>/dev/null || true
+  systemctl disable ModemManager.service 2>/dev/null || true
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y modemmanager
+else
+  echo "==> [06] ModemManager is not installed."
+fi
+
+# Duplicate PolicyKit authentication agents cause, at every login:
+#   "XFCE PolicyKit Agent: GDBus.Error... authentication Agent already
+#    exists for the given object"
+# xfce-polkit (kept, see xfce-minimal.list) and mate-polkit both ship
+# /etc/xdg/autostart entries with no effective desktop restriction between
+# them.  The xfce4 metapackage only Recommends mate-polkit, so purging it
+# does not remove XFCE (verified with apt-get -s).  Module 05 additionally
+# hides the mate agent's autostart entry as a second line of defence.
+if dpkg-query -W -f='${Package} ${Status}\n' mate-polkit mate-polkit-common 2>/dev/null \
+    | grep -q 'install ok installed'; then
+  echo "==> [06] Removing mate-polkit (duplicate PolicyKit agent; xfce-polkit is kept)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y mate-polkit mate-polkit-common
+else
+  echo "==> [06] mate-polkit is not installed."
+fi
+
 # Remove libraries orphaned by the purges above (speech/braille backends).
 DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y
 

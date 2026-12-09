@@ -5,9 +5,11 @@ vainfo
 tlp
 tlp-pd
 tlp-rdw
-# tp-smapi-dkms is optional on Sandy Bridge (T420): the in-kernel
-# thinkpad_acpi driver already provides charge thresholds/recalibration.
-# It only adds extra telemetry and needs matching kernel headers to build.
+# Extra ThinkPad telemetry (battery info via tp-smapi) on top of what
+# thinkpad_acpi provides; needs linux-headers-amd64 from base.list to build.
+tp-smapi-dkms
+# intel_gpu_top for the HD 3000 / i915
+intel-gpu-tools
 acpi-support
 brightnessctl
 rfkill

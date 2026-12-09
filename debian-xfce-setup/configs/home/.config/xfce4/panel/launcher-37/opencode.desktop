@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=OpenCode
+Comment=OpenCode CLI (terminal)
+Exec=__OPENCODE_BIN__
+Icon=org.xfce.terminalemulator
+Terminal=true
+Categories=Utility;TerminalEmulator;

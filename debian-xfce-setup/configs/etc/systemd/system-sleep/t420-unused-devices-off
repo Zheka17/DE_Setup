@@ -1,0 +1,7 @@
+#!/bin/sh
+# Re-assert the T420 unused-device power-off after resume (USB devices
+# re-enumerate and thinkpad_acpi rfkill switches can come back on).
+case "${1:-}" in
+  post) /usr/local/lib/t420-unused-devices-off.sh ;;
+esac
+exit 0

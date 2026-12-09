@@ -1,7 +1,0 @@
-// Local apt-listbugs settings, deployed by debian-xfce-setup.
-//
-// Keep the package's default release-critical severity filter.  The daily
-// bug-check timer must not try to mail root: this setup does not install an
-// MTA, so log output is enough.
-AptListbugs::Severities "critical,grave,serious";
-AptListbugs::TimerOutputMail "false";

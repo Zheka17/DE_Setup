@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Htop
+Comment=Process viewer
+Exec=htop
+Icon=htop
+Terminal=true
+Categories=System;Monitor;

@@ -154,6 +154,7 @@ DEBIAN_FRONTEND=noninteractive apt-get full-upgrade -y
 DEBIAN_FRONTEND=noninteractive apt-get install -y $(read_pkg_list "$SCRIPT_DIR/packages/base.list")
 
 echo "==> [01] Synchronizing the clock and writing a UTC hardware clock..."
+timedatectl set-timezone Europe/Kyiv
 timedatectl set-local-rtc 0 2>/dev/null || true
 timedatectl set-ntp true 2>/dev/null || true
 systemctl enable --now chrony 2>/dev/null || true
@@ -181,7 +182,11 @@ SWAPFILE_SIZE_GB=6        # Preferred size; capped to leave 1 GiB free on /
 DISK_SWAP_PRIORITY=-2
 TMPFS_SIZE="512M"
 
-GRUB_EXTRA_ARGS="mitigations=off zswap.enabled=0"
+# Live T420 cmdline (verified 2026-12): quiet (installer) mitigations=off
+# workqueue.power_efficient=1 zswap.enabled=0 resume=UUID=<swap>.  workqueue
+# is easy to lose on a fresh install (the installer does not add it), so it
+# is owned by this script like the others; resume= is added per-swap below.
+GRUB_EXTRA_ARGS="mitigations=off workqueue.power_efficient=1 zswap.enabled=0"
 
 echo "==> [01] Configuring disk swap and detecting the hibernation target..."
 RESUME_UUID=""
@@ -268,7 +273,7 @@ set_grub_cmdline() {
     # Strip parameters this script owns, then append the current values.
     # This keeps re-runs from accumulating duplicate/stale arguments.
     cmdline=$(sed -n 's/^GRUB_CMDLINE_LINUX_DEFAULT="\([^"]*\)".*/\1/p' /etc/default/grub)
-    cmdline=$(printf '%s\n' "${cmdline}" | sed -E 's/[[:space:]]*(mitigations=[^[:space:]]*|zswap\.enabled=[^[:space:]]*|resume=[^[:space:]]*|resume_offset=[0-9]+)//g; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g')
+    cmdline=$(printf '%s\n' "${cmdline}" | sed -E 's/[[:space:]]*(mitigations=[^[:space:]]*|workqueue\.power_efficient=[^[:space:]]*|zswap\.enabled=[^[:space:]]*|resume=[^[:space:]]*|resume_offset=[0-9]+)//g; s/^[[:space:]]+//; s/[[:space:]]+$//; s/[[:space:]]+/ /g')
     new="${cmdline:+${cmdline} }${add}"
 
     if grep -q '^GRUB_CMDLINE_LINUX_DEFAULT=' /etc/default/grub; then

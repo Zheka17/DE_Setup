@@ -1,7 +1,5 @@
 aptitude
 nala
-apt-listbugs
-apt-listchanges
 ca-certificates
 curl
 wget

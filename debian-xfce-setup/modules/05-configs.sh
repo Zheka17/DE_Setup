@@ -5,11 +5,8 @@ echo "==> [05] Deploying X11 keyboard config (US/RU/UA)..."
 install -Dm644 "$SCRIPT_DIR/configs/etc/X11/xorg.conf.d/00-keyboard.conf" \
   /etc/X11/xorg.conf.d/00-keyboard.conf
 
-echo "==> [05] Deploying apt-listbugs/apt-listchanges configuration..."
-install -Dm644 "$SCRIPT_DIR/configs/etc/apt/apt.conf.d/99apt-listbugs-local" \
-  /etc/apt/apt.conf.d/99apt-listbugs-local
-install -Dm644 "$SCRIPT_DIR/configs/etc/apt/listchanges.conf.d/99-local.conf" \
-  /etc/apt/listchanges.conf.d/99-local.conf
+# apt-listbugs/apt-listchanges are intentionally NOT installed any more
+# (see base.list and the purge in module 06), so no apt config is deployed.
 
 echo "==> [05] Deploying shell customizations..."
 install -Dm644 "$SCRIPT_DIR/configs/home/.bashrc.d/90-local.sh" \
@@ -42,12 +39,63 @@ install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/daynight-temp" \
 
 XFCONF_DST="$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 install -d "$XFCONF_DST"
-for f in xfwm4.xml xfce4-power-manager.xml xfce4-panel.xml; do
+# Live-T420 snapshots: power manager, panel (main top + launcher dock),
+# keyboard layout (us,ua,ru), terminal, screensaver and titlebar layout.
+for f in xfwm4.xml xfce4-power-manager.xml xfce4-panel.xml keyboard-layout.xml \
+         xfce4-terminal.xml xfce4-screensaver.xml xsettings.xml; do
   install -Dm644 "$SCRIPT_DIR/configs/home/.config/xfce4/xfconf/xfce-perchannel-xml/$f" \
     "$XFCONF_DST/$f"
 done
 
-# Auto-run xsct schedule every 15 mins + on login via systemd --user
+echo "==> [05] Deploying XFCE panel launchers (panel-2 dock: htop, terminal, files, Chrome, Remmina, OnlyOffice, settings, OpenCode)..."
+PANEL_DST="$TARGET_HOME/.config/xfce4/panel"
+install -d "$PANEL_DST"
+shopt -s nullglob
+for launcher_dir in "$SCRIPT_DIR/configs/home/.config/xfce4/panel"/launcher-*; do
+  for entry in "$launcher_dir"/*; do
+    install -Dm644 "$entry" "$PANEL_DST/$(basename "$launcher_dir")/$(basename "$entry")"
+  done
+done
+shopt -u nullglob
+# The desktop session PATH does not include ~/.opencode/bin (only shells
+# get it via .bashrc.d), so the OpenCode launcher needs an absolute path.
+OPENCODE_BIN="$TARGET_HOME/.opencode/bin/opencode"
+if [[ ! -x $OPENCODE_BIN ]]; then
+  OPENCODE_BIN=$(command -v opencode || echo opencode)
+fi
+if [[ -f "$PANEL_DST/launcher-37/opencode.desktop" ]]; then
+  sed -i "s|__OPENCODE_BIN__|$OPENCODE_BIN|g" "$PANEL_DST/launcher-37/opencode.desktop"
+fi
+
+echo "==> [05] Deploying autostart entries (blueman + MATE polkit agent hidden, Remmina applet on)..."
+# blueman-applet: not loaded at startup (toggle-bluetooth.sh starts it on
+# demand).  polkit-mate agent: hiding it prevents the duplicate-agent
+# error with xfce-polkit even on images where mate-polkit is present;
+# module 06 also purges the package.  Remmina applet: as live.
+AUTOSTART_DST="$TARGET_HOME/.config/autostart"
+install -d "$AUTOSTART_DST"
+for f in blueman.desktop polkit-mate-authentication-agent-1.desktop remmina-applet.desktop; do
+  install -Dm644 "$SCRIPT_DIR/configs/home/.config/autostart/$f" "$AUTOSTART_DST/$f"
+done
+
+echo "==> [05] Deploying mpv configuration (quality-menu script + bindings)..."
+install -Dm644 "$SCRIPT_DIR/configs/home/.config/mpv/input.conf" \
+  "$TARGET_HOME/.config/mpv/input.conf"
+install -Dm644 "$SCRIPT_DIR/configs/home/.config/mpv/scripts/quality-menu.lua" \
+  "$TARGET_HOME/.config/mpv/scripts/quality-menu.lua"
+install -Dm644 "$SCRIPT_DIR/configs/home/.config/mpv/script-opts/quality-menu.conf" \
+  "$TARGET_HOME/.config/mpv/script-opts/quality-menu.conf"
+if [[ "$PROFILE" == "laptop" ]]; then
+  # Intel HD 3000: vaapi hardware decode (see mpv.conf).
+  MPV_CONF_SRC="$SCRIPT_DIR/configs/home/.config/mpv/mpv.conf"
+else
+  # Desktop 7950GT has no hardware decode at all: software decode of the
+  # capped 480p stream (see mpv-desktop.conf).
+  MPV_CONF_SRC="$SCRIPT_DIR/configs/home/.config/mpv/mpv-desktop.conf"
+fi
+install -Dm644 "$MPV_CONF_SRC" "$TARGET_HOME/.config/mpv/mpv.conf"
+
+# Auto-run xsct schedule every 30 mins + on login via systemd --user (live values)
 USER_SYSTEMD="$TARGET_HOME/.config/systemd/user"
 install -d "$USER_SYSTEMD"
 cat <<'EOF' > "$USER_SYSTEMD/daynight-temp.service"
@@ -66,8 +114,8 @@ cat <<'EOF' > "$USER_SYSTEMD/daynight-temp.timer"
 Description=Periodic xsct color temperature check
 
 [Timer]
-OnStartupSec=15s
-OnCalendar=*:0/15
+OnStartupSec=10s
+OnCalendar=*:0/30
 AccuracySec=1min
 
 [Install]

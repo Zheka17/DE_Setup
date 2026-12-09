@@ -4,10 +4,12 @@ MODE="${1:-auto}"
 
 if [[ "$MODE" == "auto" ]]; then
   HOUR=$(date +%-H)
-  if (( HOUR >= 7 && HOUR < 18 )); then
+  if (( HOUR >= 7 && HOUR < 17 )); then
     MODE="day"
-  elif (( HOUR >= 18 && HOUR < 21 )); then
+  elif (( HOUR >= 17 && HOUR < 20 )); then
     MODE="evening"
+  elif (( HOUR >= 20 && HOUR < 22 )); then
+    MODE="late"
   else
     MODE="night"
   fi
@@ -15,7 +17,8 @@ fi
 
 case "$MODE" in
   day)     exec xsct 5900 ;;
-  evening) exec xsct 4500 0.9 ;;
+  evening) exec xsct 4300 0.86 ;;
+  late)    exec xsct 3000 0.84 ;;
   night)   exec xsct 1900 0.8 ;;
   reset)   exec xsct 0 ;;
   *)       echo "Usage: $0 {day|evening|night|auto|reset}"; exit 1 ;;

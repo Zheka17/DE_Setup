@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Toggle Webcam
+Comment=Enable or disable the built-in camera
+Exec=__TARGET_HOME__/.local/bin/toggle-webcam.sh
+Icon=camera-web
+Terminal=false
+Categories=System;Utility;

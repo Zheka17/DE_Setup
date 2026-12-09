@@ -1,0 +1,12 @@
+[Unit]
+Description=Power off unused T420 devices (WWAN/Bluetooth radios, Sierra USB)
+After=systemd-udevd.service NetworkManager.service
+Wants=NetworkManager.service
+
+[Service]
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/usr/local/lib/t420-unused-devices-off.sh
+
+[Install]
+WantedBy=multi-user.target

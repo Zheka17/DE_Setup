@@ -1,0 +1,5 @@
+# Sierra WWAN re-enumeration (resume from suspend/hibernate, rfkill power
+# cycle) must re-run the power-off helper immediately - unless the user
+# enabled WWAN for this session (~/.local/bin/toggle-wwan.sh creates
+# /run/t420-wwan-enabled, which the helper checks first).
+ACTION=="add", SUBSYSTEM=="usb", ATTRS{idVendor}=="1199", ATTRS{idProduct}=="9013", TAG+="systemd", ENV{SYSTEMD_WANTS}="t420-unused-devices-off.service"

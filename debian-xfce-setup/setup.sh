@@ -62,8 +62,10 @@ fi
 
 export PROFILE SCRIPT_DIR TARGET_USER TARGET_HOME
 
-# Unattended apt runs during setup: do not let apt-listbugs / apt-listchanges
-# open prompts.  Module 05 installs the permanent non-interactive settings.
+# Unattended apt runs during setup.  apt-listbugs/apt-listchanges are not
+# installed by this setup at all (module 06 purges them if a base image
+# brought them in); the LISTBUGS/LISTCHANGES frontends below only guard
+# against prompts from such a preinstalled copy during the setup itself.
 export DEBIAN_FRONTEND=noninteractive
 export APT_LISTBUGS_FRONTEND=none
 export APT_LISTCHANGES_FRONTEND=none
