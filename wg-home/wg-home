@@ -15,9 +15,10 @@ Usage:
   ./wg-home verify    --client dt|nb [--only am5|vm]
   ./wg-home status    --client dt|nb
   ./wg-home expose    --client dt|nb [--only am5|vm] [--dry-run]
+  ./wg-home remmina-ssh [--only am5|vm] [--dry-run]
 
 Common options:
-  --client NAME     dt or nb (required for setup/verify/status)
+  --client NAME     dt or nb (required for setup/verify/status; not used by remmina-ssh)
   --only SERVER     am5 or vm (default: both)
   --ssh-key PATH    SSH private key (default: ~/.ssh/id_ed25519)
   --dry-run         print actions, change nothing
@@ -246,12 +247,22 @@ cmd_expose() {
   ok "helpers installed; try: wgdir  /  wgedit wg0.conf"
 }
 
+cmd_remmina_ssh() {
+  stage "Remmina SSH profiles (WireGuard)"
+  load_servers
+  local args=(--ssh-key "$SSH_KEY")
+  [[ -n "$ONLY" ]] && args+=(--only "$ONLY")
+  [[ "$DRY_RUN" == "1" ]] && args+=(--dry-run)
+  "$REPO_DIR/bin/remmina-ssh-setup.sh" "${args[@]}"
+}
+
 case "$CMD" in
   bootstrap) cmd_bootstrap ;;
   setup)     cmd_setup ;;
   verify)    cmd_verify ;;
   status)    cmd_status ;;
   expose)    cmd_expose ;;
+  remmina-ssh) cmd_remmina_ssh ;;
   help|-h|--help) usage ;;
   *) die "unknown command: $CMD" ;;
 esac

@@ -111,6 +111,26 @@ load it with `ssh-add` before running the scripts. A passphrase is only useful
 if you want the private key encrypted at rest. Sudo is not cached by bootstrap;
 each stage prompts when it needs root, both locally and over SSH.
 
+## Remmina SSH profiles
+
+RDP profiles (`wgAM5`, `wgVM`) use the WireGuard addresses. SSH profiles
+must do the same: public TCP/22 to both servers times out from DT
+(`ssh am5` / `ssh vm` hang, while `ping` works), although sshd listens on
+`0.0.0.0:22` on both. `protocol=SSH` is built into Remmina 1.4.44
+(libssh); there is no `remmina-plugin-ssh` package in Debian testing.
+
+```bash
+./wg-home remmina-ssh              # --only am5|vm, --dry-run to preview
+# equivalently: bin/remmina-ssh-setup.sh
+```
+
+Writes `sshAM5` (`zheka@10.0.0.1`) and `sshVM` (`zheka@10.88.0.1`) with
+`ssh_auth=1` (SSH identity file) and `ssh_privatekey=~/.ssh/id_ed25519`,
+and adds `am5-wg` / `vm-wg` aliases to `~/.ssh/config`. Previous SSH
+profiles are backed up to `~/.local/share/remmina-backup-remmina-ssh-*/`.
+Use these SSH tabs when RDP is broken — that is how a server can be
+repaired without console access.
+
 ## Staged rollout
 
 ```bash
@@ -118,15 +138,18 @@ each stage prompts when it needs root, both locally and over SSH.
 ./wg-home bootstrap --client dt
 ./wg-home expose --client dt
 ./wg-home setup --client dt --only am5
-# test: ping 10.0.0.1 and Remmina to 10.0.0.1
+./wg-home remmina-ssh --only am5
+# test: ping 10.0.0.1 and Remmina to 10.0.0.1 (RDP wgAM5, SSH sshAM5)
 
 ./wg-home setup --client dt --only vm
+./wg-home remmina-ssh    # adds sshVM; sshAM5 is left unchanged
 # test: ping 10.0.0.1 and 10.88.0.1, Remmina to both
 
 # on NB
 ./wg-home bootstrap --client nb
 ./wg-home expose --client nb
 ./wg-home setup --client nb
+./wg-home remmina-ssh
 # test on Wi-Fi, then on mobile tethering
 ```
 
@@ -167,6 +190,7 @@ remote/server-setup.sh
 remote/install-helpers.sh
 bin/wgdir
 bin/wgedit
+bin/remmina-ssh-setup.sh
 ```
 
 Runtime locations on each host:
@@ -200,3 +224,35 @@ ssh -t am5 'sudo wg show wg0'
 
 If a server's handshake counter stays at zero, check the Hetzner firewall for
 UDP 51820 and confirm the client's `Endpoint` uses the server's public IPv4.
+
+### xrdp: "error loading libxup.so specified in xrdp.ini"
+
+Symptom (AM5, 2026-12-08): RDP connects, sesman reports a session on
+display 10, then the login fails with `error loading libxup.so specified
+in xrdp.ini, please add a valid entry like lib=libxrdp-vnc.so or similar`.
+
+This is not a config or missing-module problem. Check, in this order:
+
+- `dpkg -l '*xrdp*'` and `grep "upgrade xrdp" /var/log/dpkg.log` — when
+  was xrdp replaced on disk?
+- `systemctl status xrdp xrdp-sesman` / `ps -o lstart= -p <pid>` — when
+  did the running daemons start? AM5 was still running the pre-upgrade
+  daemons from Nov 26 after the Dec 8 upgrade 0.10.6.1-3 -> 0.10.7-1;
+  its `xrdp-chansrv` exe shows as `(deleted)`. VM, upgraded identically
+  on Dec 7, had restarted its daemons and worked.
+- `md5sum /etc/xrdp/xrdp.ini` and `ldd /usr/lib/x86_64-linux-gnu/xrdp/libxup.so`
+  — identical/`dlopen`-clean on both servers in this incident.
+
+A long-running xrdp master dlopens the *new* `libxup.so` into the *old*
+binary and rejects it (module interface mismatch). Fix on the server
+(via the Remmina `sshAM5` tab, wg0 is unaffected):
+
+```bash
+xrdp-dis -k   # optional: end the stale display-10 session cleanly
+sudo systemctl restart xrdp-sesman xrdp
+systemctl status xrdp xrdp-sesman   # start time must be after the upgrade
+```
+
+Then reconnect with Remmina RDP; a fresh session is created. Only if
+that still fails, check `sudo journalctl -u xrdp -u xrdp-sesman` and
+`~/.xorgxrdp.*.log` for `loaded module 'libxup.so' ok, interface size ...`.
