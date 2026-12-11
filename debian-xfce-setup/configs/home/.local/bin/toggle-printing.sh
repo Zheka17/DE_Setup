@@ -22,19 +22,22 @@
 #
 # The enable/disable state persists across reboots (unlike the
 # bluetooth session toggle); toggle back to return to masked.
-# Privileged commands go through pkexec (graphical polkit prompt on the
-# desktop); run the script as root to skip pkexec.
+# Privilege handling: for enable/disable the script re-execs itself
+# ONCE via pkexec (graphical polkit prompt on the desktop) as
+# "toggle-printing.sh --as-root <action>", and all privileged steps
+# then run directly in that root instance.  This keeps full polkit
+# robustness with a single password prompt instead of one per step.
+# (status needs no privilege and never prompts.)
 #
 # Scanning is separate (SANE, see toggle-scanning.sh) and is not
 # affected by this toggle.
 set -u
 
+# By the time enable/disable work runs, the single-elevation entry
+# point below has made us root, so privileged commands run directly.
+# (status never calls this.)
 run_root() {
-  if [[ $EUID -eq 0 ]]; then
-    "$@"
-  else
-    pkexec "$@"
-  fi
+  "$@"
 }
 
 notify() {
@@ -131,6 +134,17 @@ disable_printing() {
   notify "Printing Disabled" \
     "CUPS stack masked again (packages stay installed; scanning unaffected)."
 }
+
+# --- single-elevation entry point (see header) ---
+if [[ ${1:-} == --as-root ]]; then
+  if [[ $EUID -ne 0 ]]; then
+    echo "error: --as-root given but not running as root" >&2
+    exit 1
+  fi
+  shift
+elif [[ ${1:-toggle} != status && $EUID -ne 0 ]]; then
+  exec pkexec "$(readlink -f "$0")" --as-root "$@"
+fi
 
 case "${1:-toggle}" in
   enable|on)
