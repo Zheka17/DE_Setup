@@ -196,13 +196,14 @@ fi
 # SCX-3200) and any /etc/cups configuration stay installed.  Scanning
 # via SANE (sane-utils + simple-scan, apps.list) talks to the device
 # directly and does not involve CUPS at all, so it keeps working.
-# Turn printing back on (printer attached and powered):
+# Turn printing back on (printer attached and powered) with the
+# Toggle Printing launcher / toggle-printing.sh (module 05), which
+# does everything: unmask + enable the socket, detect the SCX-3200
+# over USB, register the queue with the SpliX driver, set it default,
+# and print a test page on first enable.  Manual equivalent:
 #   sudo systemctl unmask cups.socket cups.service
 #   sudo systemctl enable --now cups.socket
-#   then add the printer at http://localhost:631 (Administration),
-#   driver SpliX / Samsung SCX-3200.  Turn off again with:
-#   sudo systemctl stop cups.socket
-#   sudo systemctl mask cups.socket cups.service
+#   sudo /usr/sbin/lpadmin -p SCX-3200 -E -v <usb-uri> -m <splix-model>
 # avahi-daemon is left alone (mDNS .local names, not printer-specific).
 echo "==> [06] Masking CUPS printer stack (cups.socket/cups.service/cups-browsed)..."
 for _u in cups-browsed.service cups.service cups.socket; do

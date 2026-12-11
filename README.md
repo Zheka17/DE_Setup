@@ -45,7 +45,9 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
   included) is masked while the packages stay installed.  Desktop
   launchers `Toggle Printing` / `Toggle Scanning`
   (`~/.local/bin/toggle-printing.sh` / `toggle-scanning.sh`, deployed by
-  module 05) switch printing (CUPS mask) and scanning (SANE `xerox_mfp`
+  module 05) switch printing (CUPS mask; enabling also detects the
+  SCX-3200 over USB, registers the SpliX queue as default, and prints
+  a test page on first creation) and scanning (SANE `xerox_mfp`
   backend entry) on and off; scanning does not involve CUPS and works
   while printing is masked.
 - `setup.sh` ends with an `lspci -nnk` / `lsusb` hardware inventory so
