@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Toggle Printing
+Comment=Enable or disable CUPS printing (Samsung SCX-3200)
+Exec=__TARGET_HOME__/.local/bin/toggle-printing.sh
+Icon=printer
+Terminal=false
+Categories=System;Utility;

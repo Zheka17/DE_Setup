@@ -42,9 +42,12 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
 - Printing/scanning (Samsung SCX-3200): CUPS + SpliX (`printer-driver-splix`)
   for printing, SANE (`sane-utils`, `simple-scan`) for scanning.  No
   printing is expected for months, so the whole CUPS stack (socket
-  included) is masked while the packages stay installed; module 06's
-  comment lists the commands to turn printing back on.  Scanning does
-  not involve CUPS and works while it is masked.
+  included) is masked while the packages stay installed.  Desktop
+  launchers `Toggle Printing` / `Toggle Scanning`
+  (`~/.local/bin/toggle-printing.sh` / `toggle-scanning.sh`, deployed by
+  module 05) switch printing (CUPS mask) and scanning (SANE `xerox_mfp`
+  backend entry) on and off; scanning does not involve CUPS and works
+  while printing is masked.
 - `setup.sh` ends with an `lspci -nnk` / `lsusb` hardware inventory so
   firmware/driver keepers can be verified against the actual devices.
 - The installer marks nearly everything manual, so module 06 finishes

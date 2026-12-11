@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Toggle Scanning
+Comment=Enable or disable SANE scanning (Samsung SCX-3200)
+Exec=__TARGET_HOME__/.local/bin/toggle-scanning.sh
+Icon=scanner-symbolic
+Terminal=false
+Categories=System;Utility;

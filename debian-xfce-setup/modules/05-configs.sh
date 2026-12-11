@@ -93,6 +93,21 @@ sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
   > "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
 chmod 0755 "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
 
+echo "==> [05] Deploying print/scan toggle scripts and Desktop launchers..."
+# toggle-printing.sh switches the masked CUPS stack (module 06) on/off;
+# toggle-scanning.sh switches the SANE xerox_mfp backend entry for the
+# Samsung SCX-3200 on/off and launches simple-scan when enabling.
+install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-printing.sh" \
+  "$TARGET_HOME/.local/bin/toggle-printing.sh"
+install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-scanning.sh" \
+  "$TARGET_HOME/.local/bin/toggle-scanning.sh"
+for f in Toggle-Printing Toggle-Scanning; do
+  sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
+    "$SCRIPT_DIR/configs/home/Desktop/$f.desktop" \
+    > "$TARGET_HOME/Desktop/$f.desktop"
+  chmod 0755 "$TARGET_HOME/Desktop/$f.desktop"
+done
+
 echo "==> [05] Deploying mpv configuration (quality-menu script + bindings)..."
 install -Dm644 "$SCRIPT_DIR/configs/home/.config/mpv/input.conf" \
   "$TARGET_HOME/.config/mpv/input.conf"
@@ -144,5 +159,7 @@ install -d "$USER_SYSTEMD/timers.target.wants"
 ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
 
 chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config"
-chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" 2>/dev/null || true
+chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" \
+  "$TARGET_HOME/Desktop/Toggle-Printing.desktop" \
+  "$TARGET_HOME/Desktop/Toggle-Scanning.desktop" 2>/dev/null || true
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
