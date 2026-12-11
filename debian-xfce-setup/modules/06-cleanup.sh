@@ -210,8 +210,9 @@ systemctl enable cups.socket 2>/dev/null || true
 # now that the explicit purges above are done; the autoremove below then
 # removes leftover libraries/backends.  Explicit purges remain necessary
 # for task *recommends* (autoremove keeps those) and for firmware-*
-# packages (APT::NeverAutoRemove firmware-linux.*).
-apt-mark minimize-manual 2>/dev/null || true
+# packages (APT::NeverAutoRemove firmware-linux.*).  minimize-manual
+# prompts for confirmation and has no --yes option, so feed it a "y".
+printf 'y\n' | apt-mark minimize-manual 2>/dev/null || true
 
 # Remove libraries orphaned by the purges above (speech/braille backends).
 DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y
