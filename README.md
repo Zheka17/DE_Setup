@@ -40,8 +40,13 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
   explicitly by the profile/base lists (`firmware-iwlwifi`,
   `intel-microcode`).
 - Printing/scanning (Samsung SCX-3200): CUPS + SpliX (`printer-driver-splix`)
-  for printing, SANE (`sane-utils`, `simple-scan`) for scanning.  CUPS is
-  left socket-activated (starts on demand); only `cups-browsed` is masked.
+  for printing, SANE (`sane-utils`, `simple-scan`) for scanning.  No
+  printing is expected for months, so the whole CUPS stack (socket
+  included) is masked while the packages stay installed; module 06's
+  comment lists the commands to turn printing back on.  Scanning does
+  not involve CUPS and works while it is masked.
+- `setup.sh` ends with an `lspci -nnk` / `lsusb` hardware inventory so
+  firmware/driver keepers can be verified against the actual devices.
 - The installer marks nearly everything manual, so module 06 finishes
   with `apt-mark minimize-manual` before `autoremove`, letting orphaned
   dependencies of metapackages be cleaned up.  Task-recommended apps the

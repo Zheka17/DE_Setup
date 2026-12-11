@@ -190,19 +190,25 @@ if dpkg-query -W -f='${Status}' wireguard 2>/dev/null \
   DEBIAN_FRONTEND=noninteractive apt-get purge -y wireguard
 fi
 
-# Printing (Samsung SCX-3200 via printer-driver-splix, apps.list) needs
-# CUPS, but only on demand: leave cups.socket socket-activated (cupsd
-# starts on first use, idle cost ~0) and mask only cups-browsed, the
-# always-on network-discovery daemon.  Scanning via SANE (sane-utils +
-# simple-scan, apps.list) talks to the device directly and does not
-# involve CUPS at all.  To re-enable discovery:
-#   sudo systemctl unmask --now cups-browsed.service
+# No printing expected for months: mask the whole CUPS stack (socket
+# included, so socket activation cannot revive cupsd on demand).  The
+# packages (cups + printer-driver-splix from apps.list for the Samsung
+# SCX-3200) and any /etc/cups configuration stay installed.  Scanning
+# via SANE (sane-utils + simple-scan, apps.list) talks to the device
+# directly and does not involve CUPS at all, so it keeps working.
+# Turn printing back on (printer attached and powered):
+#   sudo systemctl unmask cups.socket cups.service
+#   sudo systemctl enable --now cups.socket
+#   then add the printer at http://localhost:631 (Administration),
+#   driver SpliX / Samsung SCX-3200.  Turn off again with:
+#   sudo systemctl stop cups.socket
+#   sudo systemctl mask cups.socket cups.service
 # avahi-daemon is left alone (mDNS .local names, not printer-specific).
-echo "==> [06] CUPS: socket-activated (unmask cups.socket/service), masking cups-browsed..."
-systemctl stop cups-browsed.service 2>/dev/null || true
-systemctl mask cups-browsed.service 2>/dev/null || true
-systemctl unmask cups.socket cups.service 2>/dev/null || true
-systemctl enable cups.socket 2>/dev/null || true
+echo "==> [06] Masking CUPS printer stack (cups.socket/cups.service/cups-browsed)..."
+for _u in cups-browsed.service cups.service cups.socket; do
+  systemctl stop "$_u" 2>/dev/null || true
+  systemctl mask "$_u" 2>/dev/null || true
+done
 
 # The installer leaves almost everything marked manual (it writes no
 # auto records), so autoremove alone cannot clean orphans.  Mark

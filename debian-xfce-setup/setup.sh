@@ -107,6 +107,23 @@ if ! getent hosts deb.debian.org >/dev/null 2>&1; then
   echo "WARN: DNS resolution failed; check /etc/resolv.conf and NetworkManager." >&2
 fi
 
+# Hardware inventory at the end, for verifying firmware/driver needs
+# against the actual devices (module 06 purges firmware for hardware
+# that is not present; compare this list with the keepers in the
+# profile/base package lists and module 06 comments).
+echo ""
+echo "==> Hardware inventory (lspci -nnk; lsusb):"
+if command -v lspci >/dev/null 2>&1; then
+  lspci -nnk
+else
+  echo "    (lspci not installed)"
+fi
+if command -v lsusb >/dev/null 2>&1; then
+  lsusb
+else
+  echo "    (lsusb not installed)"
+fi
+
 echo ""
 echo "==> Done. Active swap & /tmp layout:"
 swapon --show || true
