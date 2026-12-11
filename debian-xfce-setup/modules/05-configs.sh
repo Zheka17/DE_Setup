@@ -101,7 +101,7 @@ install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-printing.sh" \
   "$TARGET_HOME/.local/bin/toggle-printing.sh"
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-scanning.sh" \
   "$TARGET_HOME/.local/bin/toggle-scanning.sh"
-for f in Toggle-Printing Toggle-Scanning; do
+for f in Toggle-Printing Toggle-Scanning Simple-Scan; do
   sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
     "$SCRIPT_DIR/configs/home/Desktop/$f.desktop" \
     > "$TARGET_HOME/Desktop/$f.desktop"
@@ -161,5 +161,6 @@ ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.
 chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config"
 chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" \
   "$TARGET_HOME/Desktop/Toggle-Printing.desktop" \
-  "$TARGET_HOME/Desktop/Toggle-Scanning.desktop" 2>/dev/null || true
+  "$TARGET_HOME/Desktop/Toggle-Scanning.desktop" \
+  "$TARGET_HOME/Desktop/Simple-Scan.desktop" 2>/dev/null || true
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"

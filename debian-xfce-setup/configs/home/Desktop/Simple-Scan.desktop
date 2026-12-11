@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Simple Scan
+Comment=Scan with SANE (Samsung SCX-3200)
+Exec=simple-scan
+Icon=scanner-symbolic
+Terminal=false
+Categories=Graphics;Scanning;
