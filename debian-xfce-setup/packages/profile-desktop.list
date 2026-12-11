@@ -1,3 +1,6 @@
+# Broadcom/ST Bluetooth firmware for dongles/add-in cards if present
+# (P6T Deluxe has no onboard Bluetooth); Intel BT is in firmware-iwlwifi.
+bluez-firmware
 xserver-xorg-video-nouveau
 mesa-utils
 linux-cpupower

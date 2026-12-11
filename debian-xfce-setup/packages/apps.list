@@ -27,3 +27,10 @@ mpv
 yt-dlp
 mousepad
 ristretto
+
+# Printer & scanner (Samsung SCX-3200): printing via CUPS + SpliX (SPL
+# protocol), scanning via SANE xerox_mfp backend + simple-scan frontend.
+# xsane is no longer in Debian testing.
+printer-driver-splix
+sane-utils
+simple-scan

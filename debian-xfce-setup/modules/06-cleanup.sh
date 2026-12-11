@@ -113,18 +113,105 @@ else
   echo "==> [06] mate-polkit is not installed."
 fi
 
-# No printing expected in the near term: mask the CUPS stack so cupsd /
-# cups-browsed don't start at boot (cups.socket activation would revive
-# cupsd on demand, hence masking the socket too).  Packages and any
-# /etc/cups configuration stay in place; bring printing back with:
-#   sudo systemctl unmask cups.socket cups.service cups-browsed.service
-#   sudo systemctl enable --now cups.socket cups-browsed.service
-# avahi-daemon is left alone (mDNS .local names, not printer-specific).
-echo "==> [06] Masking CUPS printer stack (cups.socket/cups.service/cups-browsed)..."
-for _u in cups-browsed.service cups.service cups.socket; do
-  systemctl stop "$_u" 2>/dev/null || true
-  systemctl mask "$_u" 2>/dev/null || true
+# Firmware for hardware that is not present.  Task/live images and the
+# pre-split firmware-linux-nonfree metapackage drag in blobs for every
+# device family (dahdi = Digium/Asterisk telephony cards, qcom-dsp =
+# Snapdragon, nvidia/amd/netronome/mediatek/... graphics and NICs).
+# Both machines' hardware is known (T420; P6T Deluxe + Xeon X5650 +
+# 7950GT under nouveau, Marvell NICs/SAS via in-kernel sky2/mvsas with
+# no external blobs), and the firmware actually needed is installed
+# explicitly by the profile/base lists.  This purge therefore applies
+# to both profiles.  Intentionally NOT listed (keepers): firmware-iwlwifi
+# (T420 Wi-Fi + Intel Bluetooth), firmware-intel-misc, intel-microcode.
+FIRMWARE_PURGE_PKGS=(
+  dahdi-firmware-nonfree atmel-firmware ezurio-qca-firmware
+  firmware-amd-graphics firmware-ast firmware-ath9k-htc firmware-atheros
+  firmware-bnx2 firmware-bnx2x firmware-brcm80211 firmware-cavium
+  firmware-cirrus firmware-intel-graphics firmware-intel-sound
+  firmware-ipw2x00 firmware-ivtv firmware-libertas firmware-linux
+  firmware-linux-free firmware-linux-nonfree firmware-mediatek
+  firmware-misc-nonfree firmware-myricom firmware-netronome
+  firmware-netxen firmware-nvidia-graphics firmware-qcom-dsp
+  firmware-qlogic firmware-realtek firmware-siano firmware-sof-signed
+  firmware-zd1211
+)
+FIRMWARE_INSTALLED=()
+for pkg in "${FIRMWARE_PURGE_PKGS[@]}"; do
+  if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null \
+      | grep -q 'install ok installed'; then
+    FIRMWARE_INSTALLED+=("$pkg")
+  fi
 done
+if [[ ${#FIRMWARE_INSTALLED[@]} -gt 0 ]]; then
+  echo "==> [06] Removing firmware for absent hardware: ${FIRMWARE_INSTALLED[*]}"
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "${FIRMWARE_INSTALLED[@]}"
+else
+  echo "==> [06] No extraneous firmware packages installed."
+fi
+
+# T420 Bluetooth is Intel (firmware-iwlwifi above); bluez-firmware only
+# carries Broadcom/ST blobs, so drop it on the laptop.  The desktop
+# profile installs it explicitly for Broadcom/ST dongles/cards if any.
+if [[ "${PROFILE:-}" == "laptop" ]] && \
+    dpkg-query -W -f='${Status}' bluez-firmware 2>/dev/null \
+      | grep -q 'install ok installed'; then
+  echo "==> [06] Removing bluez-firmware (Broadcom/ST only; T420 BT is Intel)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y bluez-firmware
+fi
+
+# Task-recommended apps superseded by this setup: parole/quodlibet (mpv
+# in apps.list), synaptic (aptitude/nala), and the xserver-xorg-video-all /
+# -input-all metapackages (explicit drivers only: built-in modesetting +
+# libinput on the laptop, nouveau + libinput on the desktop).  Purging the
+# metapackages stops re-pulls; individual driver packages stay put.
+TASK_APP_PKGS=(parole quodlibet synaptic xserver-xorg-video-all xserver-xorg-input-all)
+TASK_APP_INSTALLED=()
+for pkg in "${TASK_APP_PKGS[@]}"; do
+  if dpkg-query -W -f='${Status}' "$pkg" 2>/dev/null \
+      | grep -q 'install ok installed'; then
+    TASK_APP_INSTALLED+=("$pkg")
+  fi
+done
+if [[ ${#TASK_APP_INSTALLED[@]} -gt 0 ]]; then
+  echo "==> [06] Removing task-recommended apps: ${TASK_APP_INSTALLED[*]}"
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y "${TASK_APP_INSTALLED[@]}"
+else
+  echo "==> [06] No task-recommended apps to remove."
+fi
+
+# The wireguard metapackage is redundant: wireguard-tools (base.list) is
+# the userspace part and the kernel module is in-tree (CONFIG_WIREGUARD=m
+# in linux-image-amd64, verified); the out-of-tree wireguard-dkms
+# alternative is never needed on the testing kernel.  Purge the
+# metapackage only - wireguard-tools stays.
+if dpkg-query -W -f='${Status}' wireguard 2>/dev/null \
+    | grep -q 'install ok installed'; then
+  echo "==> [06] Removing wireguard metapackage (wireguard-tools + in-tree module stay)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y wireguard
+fi
+
+# Printing (Samsung SCX-3200 via printer-driver-splix, apps.list) needs
+# CUPS, but only on demand: leave cups.socket socket-activated (cupsd
+# starts on first use, idle cost ~0) and mask only cups-browsed, the
+# always-on network-discovery daemon.  Scanning via SANE (sane-utils +
+# simple-scan, apps.list) talks to the device directly and does not
+# involve CUPS at all.  To re-enable discovery:
+#   sudo systemctl unmask --now cups-browsed.service
+# avahi-daemon is left alone (mDNS .local names, not printer-specific).
+echo "==> [06] CUPS: socket-activated (unmask cups.socket/service), masking cups-browsed..."
+systemctl stop cups-browsed.service 2>/dev/null || true
+systemctl mask cups-browsed.service 2>/dev/null || true
+systemctl unmask cups.socket cups.service 2>/dev/null || true
+systemctl enable cups.socket 2>/dev/null || true
+
+# The installer leaves almost everything marked manual (it writes no
+# auto records), so autoremove alone cannot clean orphans.  Mark
+# transitive dependencies of metapackages (task-*, xfce4, xorg) as auto
+# now that the explicit purges above are done; the autoremove below then
+# removes leftover libraries/backends.  Explicit purges remain necessary
+# for task *recommends* (autoremove keeps those) and for firmware-*
+# packages (APT::NeverAutoRemove firmware-linux.*).
+apt-mark minimize-manual 2>/dev/null || true
 
 # Remove libraries orphaned by the purges above (speech/braille backends).
 DEBIAN_FRONTEND=noninteractive apt-get autoremove --purge -y

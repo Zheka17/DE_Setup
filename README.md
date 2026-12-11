@@ -29,9 +29,25 @@ only Debian `testing`.  `testing-updates` and `testing-security` are omitted.
   purged when present; the setup installs OnlyOffice and Mozilla Firefox
   instead.
 - `blueman` provides the graphical Bluetooth manager; `bluez` and
-  `bluez-obexd` are pulled in as dependencies.  The laptop profile also
-  installs `bluez-firmware` (Broadcom/ST); Intel Bluetooth firmware comes
-  with `firmware-iwlwifi`.
+  `bluez-obexd` are pulled in as dependencies.  Intel Bluetooth firmware
+  comes with `firmware-iwlwifi` (laptop profile); `bluez-firmware`
+  (Broadcom/ST dongles/cards) is installed only by the desktop profile,
+  and purged on the laptop if a base image brought it in.
+- Firmware for hardware not present on either machine (the pre-split
+  `firmware-linux-nonfree` zoo: `dahdi-firmware-nonfree` for Asterisk
+  telephony cards, `firmware-qcom-dsp`, `-nvidia-graphics`, …) is purged
+  by module 06 on both profiles; firmware actually needed is installed
+  explicitly by the profile/base lists (`firmware-iwlwifi`,
+  `intel-microcode`).
+- Printing/scanning (Samsung SCX-3200): CUPS + SpliX (`printer-driver-splix`)
+  for printing, SANE (`sane-utils`, `simple-scan`) for scanning.  CUPS is
+  left socket-activated (starts on demand); only `cups-browsed` is masked.
+- The installer marks nearly everything manual, so module 06 finishes
+  with `apt-mark minimize-manual` before `autoremove`, letting orphaned
+  dependencies of metapackages be cleaned up.  Task-recommended apps the
+  setup supersedes (parole, quodlibet, synaptic, the
+  `xserver-xorg-*-all` metapackages, the `wireguard` metapackage) are
+  purged explicitly.
 - zram is always enabled.  The disk swapfile is capped so at least 1 GiB stays
   free on `/`; hibernation is configured only when the swap area is at least
   as large as RAM.
