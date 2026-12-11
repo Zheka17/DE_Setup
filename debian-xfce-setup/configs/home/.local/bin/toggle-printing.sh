@@ -40,14 +40,29 @@ notify() {
   echo "$1: $2"
 }
 
+# systemctl is-enabled/is-active print a state but exit nonzero for
+# masked/inactive, so capture with || true and substitute "unknown"
+# only when nothing was printed.
+unit_enabled() {
+  local state
+  state=$(systemctl is-enabled "$1" 2>/dev/null || true)
+  echo "${state:-unknown}"
+}
+
+unit_active() {
+  local state
+  state=$(systemctl is-active "$1" 2>/dev/null || true)
+  echo "${state:-unknown}"
+}
+
 socket_state() {
-  systemctl is-enabled cups.socket 2>/dev/null || echo unknown
+  unit_enabled cups.socket
 }
 
 print_status() {
-  echo "cups.socket:       $(systemctl is-enabled cups.socket 2>/dev/null || echo unknown) ($(systemctl is-active cups.socket 2>/dev/null || echo unknown))"
-  echo "cups.service:      $(systemctl is-enabled cups.service 2>/dev/null || echo unknown)"
-  echo "cups-browsed:      $(systemctl is-enabled cups-browsed.service 2>/dev/null || echo unknown)"
+  echo "cups.socket:       $(unit_enabled cups.socket) ($(unit_active cups.socket))"
+  echo "cups.service:      $(unit_enabled cups.service)"
+  echo "cups-browsed:      $(unit_enabled cups-browsed.service)"
 }
 
 enable_printing() {
