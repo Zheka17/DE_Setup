@@ -1,0 +1,13 @@
+[Unit]
+Description=Fit windows to workarea (xrdp RandR auto-fit)
+After=graphical-session.target
+
+[Service]
+ExecStart=/usr/bin/python3 /home/zheka/.local/bin/fit-windows.py
+Environment=DISPLAY=:10
+Environment=XAUTHORITY=/home/zheka/.Xauthority
+Restart=on-failure
+RestartSec=2
+
+[Install]
+WantedBy=default.target

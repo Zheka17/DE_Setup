@@ -131,6 +131,47 @@ profiles are backed up to `~/.local/share/remmina-backup-remmina-ssh-*/`.
 Use these SSH tabs when RDP is broken — that is how a server can be
 repaired without console access.
 
+## Remmina RDP profiles + xrdp window-fit
+
+RDP profiles (`wgAM5`, `wgVM`) keep `resolution_mode=1` (client
+resolution) and `quality=9`, but use settings chosen for xrdp (not
+Windows RDP) and for switching one persisted headless session between
+different-sized clients (DT 1920x1200 <-> NB 1600x900):
+
+- `colordepth=32` (True Colour). `63` (GFX RFX Progressive) produced
+  green fringing/residue around icons, text and windows against xrdp;
+  classic bitmaps are pixel-exact and cheapest on both ends.
+- `network=lan` (no WAN throttling hint over WireGuard; identical local
+  flags to `wan`, but xrdp would cap H.264 bitrate under `wan`),
+  `scale=2` (dynamic resolution), `viewmode=3` (scrolled fullscreen),
+  1600x900 initial window, and global `start_dynres=true` so dynres is
+  active from launch instead of toggled per session.
+
+```bash
+./wg-home remmina-rdp              # --only am5|vm, --dry-run to preview
+# equivalently: bin/remmina-rdp-setup.sh [--client-only|--server-only]
+```
+
+Create the `wgAM5`/`wgVM` profiles once in the Remmina GUI (password in
+the keyring); the script only patches their settings, backing up first
+to `~/.local/share/remmina-backup-remmina-rdp-*/` and quitting a running
+Remmina so it cannot overwrite edits on exit.
+
+Serverside it installs `remote/fit-windows.py` + `remote/xrdp-fit.service`
+as a systemd user service (`xrdp-fit`, restart-on-failure) on AM5/VM.
+The watcher polls `_NET_WORKAREA` every 2 s and clamps any normal window
+extending outside it back inside (maximized/panel/iconic windows are
+left to the WM). This is the permanent auto-fit for size switches:
+apps keep saved desktop-era bounds (e.g. Chrome restoring to
+1664x937), the WM clamps maximized windows, and the watcher refits
+restored ones within 2 s of the RandR resize — no per-app config.
+Log: `~/.local/share/xrdp-fit/fit.log`. On AM5 the script also strips
+saved `Resolution=` entries (1920x1200) from Xfce's `displays.xml`
+(backed up alongside as `.bak-remmina-rdp-*`) so `xfsettingsd` stops
+reimposing the old size; the RDP client remains the only size driver.
+No `xrdp.ini` changes are needed (`allow_multimon`, bitmap cache/
+compression, bulk compression and `max_bpp=32` are already set).
+
 ## Staged rollout
 
 ```bash
@@ -188,9 +229,12 @@ remote/client-key.sh
 remote/client-apply.sh
 remote/server-setup.sh
 remote/install-helpers.sh
+remote/fit-windows.py
+remote/xrdp-fit.service
 bin/wgdir
 bin/wgedit
 bin/remmina-ssh-setup.sh
+bin/remmina-rdp-setup.sh
 ```
 
 Runtime locations on each host:
