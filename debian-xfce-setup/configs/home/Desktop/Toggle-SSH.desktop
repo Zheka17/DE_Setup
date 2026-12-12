@@ -1,0 +1,9 @@
+[Desktop Entry]
+Version=1.0
+Type=Application
+Name=Toggle SSH
+Comment=Enable or disable the SSH server (LAN transfers DT <-> NB)
+Exec=__TARGET_HOME__/.local/bin/toggle-ssh.sh
+Icon=network-wired
+Terminal=false
+Categories=System;Utility;

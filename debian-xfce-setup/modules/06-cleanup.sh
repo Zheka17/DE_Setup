@@ -225,6 +225,21 @@ for _u in cups-browsed.service cups.service cups.socket; do
   systemctl mask "$_u" 2>/dev/null || true
 done
 
+# SSH server: installed (openssh-server in base.list) but masked by
+# default, so no sshd listener idles in memory for the rare occasion it
+# is wanted.  Enable on demand with the Toggle SSH launcher /
+# toggle-ssh.sh (module 05), which unmasks and enables ssh.socket where
+# shipped (socket activation), else ssh.service.  Manual equivalent:
+#   sudo systemctl unmask ssh.service && sudo systemctl enable --now ssh
+# Stock Debian password auth stays on while enabled (sshd drop-in from
+# module 05 only pins PermitRootLogin=no), so ssh-copy-id provisioning
+# from the peer machine works on first enable.
+echo "==> [06] Masking SSH server (ssh.service/ssh.socket; toggle-ssh.sh to enable)..."
+for _u in ssh.service ssh.socket; do
+  systemctl stop "$_u" 2>/dev/null || true
+  systemctl mask "$_u" 2>/dev/null || true
+done
+
 # The installer leaves almost everything marked manual (it writes no
 # auto records), so autoremove alone cannot clean orphans.  Mark
 # transitive dependencies of metapackages (task-*, xfce4, xorg) as auto

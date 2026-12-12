@@ -33,6 +33,10 @@ echo "==> [05] Deploying journal size cap (500M; takes effect on next boot)..."
 install -Dm644 "$SCRIPT_DIR/configs/etc/systemd/journald.conf.d/10-size-cap.conf" \
   /etc/systemd/journald.conf.d/10-size-cap.conf
 
+echo "==> [05] Deploying sshd drop-in (PermitRootLogin no; server masked by default, see module 06)..."
+install -Dm644 "$SCRIPT_DIR/configs/etc/ssh/sshd_config.d/10-debian-xfce-setup.conf" \
+  /etc/ssh/sshd_config.d/10-debian-xfce-setup.conf
+
 echo "==> [05] Deploying xsct helper, systemd user timers, and XFCE configs..."
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/daynight-temp" \
   "$TARGET_HOME/.local/bin/daynight-temp"
@@ -93,15 +97,19 @@ sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
   > "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
 chmod 0755 "$TARGET_HOME/Desktop/Test-Hibernation.desktop"
 
-echo "==> [05] Deploying print/scan toggle scripts and Desktop launchers..."
+echo "==> [05] Deploying print/scan/ssh toggle scripts and Desktop launchers..."
 # toggle-printing.sh switches the masked CUPS stack (module 06) on/off;
 # toggle-scanning.sh switches the SANE xerox_mfp backend entry for the
-# Samsung SCX-3200 on/off and launches simple-scan when enabling.
+# Samsung SCX-3200 on/off and launches simple-scan when enabling;
+# toggle-ssh.sh switches the masked SSH server (module 06) on/off for
+# occasional LAN transfers between DT and NB.
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-printing.sh" \
   "$TARGET_HOME/.local/bin/toggle-printing.sh"
 install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-scanning.sh" \
   "$TARGET_HOME/.local/bin/toggle-scanning.sh"
-for f in Toggle-Printing Toggle-Scanning Simple-Scan; do
+install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/toggle-ssh.sh" \
+  "$TARGET_HOME/.local/bin/toggle-ssh.sh"
+for f in Toggle-Printing Toggle-Scanning Toggle-SSH Simple-Scan; do
   sed "s|__TARGET_HOME__|$TARGET_HOME|g" \
     "$SCRIPT_DIR/configs/home/Desktop/$f.desktop" \
     > "$TARGET_HOME/Desktop/$f.desktop"
@@ -174,6 +182,7 @@ chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config
 chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" \
   "$TARGET_HOME/Desktop/Toggle-Printing.desktop" \
   "$TARGET_HOME/Desktop/Toggle-Scanning.desktop" \
+  "$TARGET_HOME/Desktop/Toggle-SSH.desktop" \
   "$TARGET_HOME/Desktop/Simple-Scan.desktop" 2>/dev/null || true
 chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer" \
   "$USER_SYSTEMD"/gvfs-{afc,gphoto2,goa}-volume-monitor.service

@@ -22,4 +22,5 @@ ripgrep
 linux-headers-amd64
 git
 openssh-client
+openssh-server
 wireguard-tools
