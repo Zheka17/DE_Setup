@@ -40,9 +40,9 @@ install -Dm755 "$SCRIPT_DIR/configs/home/.local/bin/daynight-temp" \
 XFCONF_DST="$TARGET_HOME/.config/xfce4/xfconf/xfce-perchannel-xml"
 install -d "$XFCONF_DST"
 # Live-T420 snapshots: power manager, panel (main top + launcher dock),
-# keyboard layout (us,ua,ru), terminal, screensaver and titlebar layout.
+# keyboard layout (us,ua,ru), terminal and titlebar layout.
 for f in xfwm4.xml xfce4-power-manager.xml xfce4-panel.xml keyboard-layout.xml \
-         xfce4-terminal.xml xfce4-screensaver.xml xsettings.xml; do
+         xfce4-terminal.xml xsettings.xml; do
   install -Dm644 "$SCRIPT_DIR/configs/home/.config/xfce4/xfconf/xfce-perchannel-xml/$f" \
     "$XFCONF_DST/$f"
 done
@@ -158,9 +158,22 @@ EOF
 install -d "$USER_SYSTEMD/timers.target.wants"
 ln -sfn ../daynight-temp.timer "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
 
+# Mask gvfs volume monitors for device types that are never connected
+# here: only Android (MTP) is used, so mask afc (iPhone/iPad), gphoto2
+# (cameras) and goa (GNOME online accounts).  This only stops their idle
+# volume polling; the gvfs-backends package stays (MTP, sftp/smb/... on
+# demand in Thunar), as does the gvfs-udisks2 monitor (USB disks).
+# Masks are /dev/null symlinks, exactly what systemctl --user mask
+# creates; delete the symlink to unmask.
+for u in gvfs-afc-volume-monitor.service gvfs-gphoto2-volume-monitor.service \
+         gvfs-goa-volume-monitor.service; do
+  ln -sfn /dev/null "$USER_SYSTEMD/$u"
+done
+
 chown -R "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/.local" "$TARGET_HOME/.config"
 chown "$TARGET_USER:$TARGET_USER" "$TARGET_HOME/Desktop/Test-Hibernation.desktop" \
   "$TARGET_HOME/Desktop/Toggle-Printing.desktop" \
   "$TARGET_HOME/Desktop/Toggle-Scanning.desktop" \
   "$TARGET_HOME/Desktop/Simple-Scan.desktop" 2>/dev/null || true
-chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer"
+chown -h "$TARGET_USER:$TARGET_USER" "$USER_SYSTEMD/timers.target.wants/daynight-temp.timer" \
+  "$USER_SYSTEMD"/gvfs-{afc,gphoto2,goa}-volume-monitor.service

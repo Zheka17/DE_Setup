@@ -113,6 +113,20 @@ else
   echo "==> [06] mate-polkit is not installed."
 fi
 
+# xfce4-screensaver: screen lock is disabled everywhere (power manager's
+# lock-screen-suspend-hibernate=false), so the screensaver's only remaining
+# job - blanking after idle - duplicates xfce4-power-manager's DPMS
+# sleep/off timings.  Purge it.  xfce4-session only Recommends it, and
+# module 03 installs with --no-install-recommends, so a fresh setup never
+# pulls it in; this handles images that brought it in anyway (verified
+# with apt-get -s: purging removes nothing else).
+if dpkg-query -W -f='${Status}' xfce4-screensaver 2>/dev/null | grep -q 'install ok installed'; then
+  echo "==> [06] Removing xfce4-screensaver (DPMS is handled by xfce4-power-manager)..."
+  DEBIAN_FRONTEND=noninteractive apt-get purge -y xfce4-screensaver
+else
+  echo "==> [06] xfce4-screensaver is not installed."
+fi
+
 # Firmware for hardware that is not present.  Task/live images and the
 # pre-split firmware-linux-nonfree metapackage drag in blobs for every
 # device family (dahdi = Digium/Asterisk telephony cards, qcom-dsp =
