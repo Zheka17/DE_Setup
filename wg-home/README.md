@@ -9,15 +9,15 @@ Scripted WireGuard access from home clients (DT, NB) to two Hetzner servers
   no forwarding, no full tunnel, no DNS changes, no IPv6.
 - One `wg0` per host. Clients have one peer per server; servers have one
   `[Peer]` block per client.
-- AM5: `10.0.0.0/24`, AM5 `.1`, DT `.2`, NB `.3`.
-- VM: `10.88.0.0/24`, VM `.1`, DT `.2`, NB `.3`.
+- AM5: `10.0.0.0/24`, AM5 `.1`, NB `.2`, DT `.3`.
+- VM: `10.88.0.0/24`, VM `.1`, NB `.2`, DT `.3`.
 - Client AllowedIPs are only the server `/32`s. No broad `10/8` route.
 - The client has two `/32` addresses on one `wg0`. Linux would otherwise use
   the first address as the source for both peers, so the client config pins the
   source per server:
   `PostUp = ip route replace <server>/32 dev %i src <client-ip>`.
   Without this, VM would drop DT's packets because their source would be
-  `10.0.0.2` instead of `10.88.0.2`.
+  `10.0.0.3` instead of `10.88.0.3`.
 - Servers listen on UDP 51820. Clients use no fixed port.
 - MTU: DT 1420, NB 1280, servers 1280. Keepalive 25 on clients, 0 on servers.
 - `wg0.conf` is generated from `/etc/wireguard/peers/*.conf`; do not hand-edit
@@ -83,8 +83,8 @@ wgedit wg0.conf       # sudoedit /etc/wireguard/wg0.conf
 |---|---|---|---|
 | AM5 | 138.201.82.251 | 10.0.0.1/24 | zheka@138.201.82.251 |
 | VM | 88.198.151.101 | 10.88.0.1/24 | zheka@88.198.151.101 |
-| DT | dynamic | 10.0.0.2/32, 10.88.0.2/32 | local |
-| NB | dynamic | 10.0.0.3/32, 10.88.0.3/32 | local |
+| DT | dynamic | 10.0.0.3/32, 10.88.0.3/32 | local |
+| NB | dynamic | 10.0.0.2/32, 10.88.0.2/32 | local |
 
 ## Prerequisites
 
