@@ -8,7 +8,7 @@
 # boot or AC plug/unplug event re-applies these percentages.
 set -u
 
-AC_PCT=90
+AC_PCT=80
 BAT_PCT=70
 
 # Read the Mains (AC adapter) online state, whatever its driver names it.
