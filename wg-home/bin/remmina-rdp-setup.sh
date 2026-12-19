@@ -7,12 +7,17 @@
 #                     Progressive) produced green fringing/residue around
 #                     icons, text and windows against xrdp; 32 is exact.
 #   network=lan       no WAN throttling hint over the WireGuard tunnel
-#   scale=2           dynamic resolution updates (with start_dynres below)
+#   scale=1           scaled (local scaling only, guest resolution fixed)
 #   viewmode=3        scrolled fullscreen (sane fallback if oversized)
-#   resolution_mode=1 use client resolution
+#   resolution_mode=0 use custom resolution 1600x900 (resolution_width/height)
 #   quality=9, window 1600x900 initial size
-# Global remmina.pref: start_dynres=true (dynres active from launch,
-# instead of toggled per session).
+# Global remmina.pref: start_dynres=false, toolbar_pin_down=false.
+# Fixed guest resolution on purpose: with dynres (scale=2) an accidental
+# local window resize resizes the guest RandR display, xfdesktop then
+# clamps/saves all desktop icons into the smaller grid (scrambled
+# top-left), and the resized window size persists to the next login.
+# Custom resolution makes the guest size profile-driven, immune to
+# local resizes; trade-off is no DT<->NB auto size adaptation.
 #
 # Servers: installs remote/fit-windows.py + remote/xrdp-fit.service as a
 # systemd user service on AM5/VM. The watcher polls _NET_WORKAREA every 2s
@@ -89,8 +94,8 @@ patch_client() {
 
   if [[ "$DRY_RUN" == "1" ]]; then
     echo "DRY-RUN: quit remmina if running; back up ${profiles[*]:-none} $PREF to $BACKUP"
-    echo "DRY-RUN: patch profiles: colordepth=32 network=lan scale=2 viewmode=3 window_width=1600 window_height=900 (resolution_mode=1, quality=9 kept)"
-    echo "DRY-RUN: patch $PREF: start_dynres=true"
+    echo "DRY-RUN: patch profiles: colordepth=32 network=lan scale=1 viewmode=3 window_width=1600 window_height=900 resolution_mode=0 resolution_width=1600 resolution_height=900 (quality=9 kept)"
+    echo "DRY-RUN: patch $PREF: start_dynres=false toolbar_pin_down=false"
     return 0
   fi
 
@@ -123,10 +128,13 @@ pref, profiles = sys.argv[1], sys.argv[2:]
 SETTINGS = {
     "colordepth": "32",
     "network": "lan",
-    "scale": "2",
+    "scale": "1",
     "viewmode": "3",
     "window_width": "1600",
     "window_height": "900",
+    "resolution_mode": "0",
+    "resolution_width": "1600",
+    "resolution_height": "900",
 }
 
 
@@ -147,7 +155,7 @@ def patch(path, settings):
 
 for p in profiles:
     patch(p, SETTINGS)
-patch(pref, {"start_dynres": "true"})
+patch(pref, {"start_dynres": "false", "toolbar_pin_down": "false"})
 PY
 }
 
@@ -210,6 +218,7 @@ cat <<EOF
 
 Done. Reopen Remmina (it was quit on the client) and connect wgAM5/wgVM.
 Watcher log on each server: ~/.local/share/xrdp-fit/fit.log
-Test the size-switch case: maximize/restore a window (e.g. Chrome) from a
-different-sized client; oversized windows are clamped to the workarea.
+Test resize immunity: drag the local window smaller/larger - the guest
+stays 1600x900 and its desktop icons must not move. Oversized restored
+windows (e.g. Chrome) are still clamped by the watcher.
 EOF

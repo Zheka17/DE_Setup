@@ -3,8 +3,8 @@
 
 Polls _NET_CLIENT_LIST every 2s; any viewable, non-maximized, non-override-redirect
 window whose outer geometry (incl. WM frame extents) extends outside _NET_WORKAREA
-is moved/resized to fit. This makes RandR/dynres size changes (desktop 1920x1200 <->
-laptop 1600x900) self-healing for apps with saved oversized window bounds:
+is moved/resized to fit. This makes guest size changes (e.g. reconnecting
+from a different-sized client) self-healing for saved oversized bounds:
 the WM clamp already handles maximized windows, this handles restored/normal ones.
 
 Dry run:  fit-windows.py --dry-run

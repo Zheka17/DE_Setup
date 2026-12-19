@@ -133,19 +133,30 @@ repaired without console access.
 
 ## Remmina RDP profiles + xrdp window-fit
 
-RDP profiles (`wgAM5`, `wgVM`) keep `resolution_mode=1` (client
-resolution) and `quality=9`, but use settings chosen for xrdp (not
-Windows RDP) and for switching one persisted headless session between
-different-sized clients (DT 1920x1200 <-> NB 1600x900):
+RDP profiles (`wgAM5`, `wgVM`) keep `quality=9`, but use settings
+chosen for xrdp (not Windows RDP) and for one persisted headless
+session at a fixed size:
 
 - `colordepth=32` (True Colour). `63` (GFX RFX Progressive) produced
   green fringing/residue around icons, text and windows against xrdp;
   classic bitmaps are pixel-exact and cheapest on both ends.
 - `network=lan` (no WAN throttling hint over WireGuard; identical local
   flags to `wan`, but xrdp would cap H.264 bitrate under `wan`),
-  `scale=2` (dynamic resolution), `viewmode=3` (scrolled fullscreen),
-  1600x900 initial window, and global `start_dynres=true` so dynres is
-  active from launch instead of toggled per session.
+  `viewmode=3` (scrolled fullscreen), 1600x900 initial window.
+- **Fixed guest resolution, no dynres:** `resolution_mode=0` (custom
+  1600x900) + `scale=1` (scaled), global `start_dynres=false`.
+  Dynamic resolution (`scale=2`/`resolution_mode=1`) made an
+  accidental local window resize resize the guest RandR display:
+  xfdesktop clamped all desktop icons into the smaller grid and
+  saved that layout, and the resized window persisted to the next
+  login (wgVM at 640x480, icons scrambled top-left). With a custom
+  resolution the guest size is profile-driven and immune to local
+  resizes — trade-off: no DT 1920x1200 <-> NB 1600x900 auto-sizing.
+  (Manually toggling "Dynamic resolution" in the toolbar would
+  save `scale=2` back into the profile; don't.)
+- Global `toolbar_pin_down=false`: a pinned floating toolbar never
+  auto-hides (`show || pin_down`) and blocks apps underneath it;
+  clicking the pin on the bar toggles+saves it instantly.
 
 ```bash
 ./wg-home remmina-rdp              # --only am5|vm, --dry-run to preview
@@ -161,14 +172,13 @@ Serverside it installs `remote/fit-windows.py` + `remote/xrdp-fit.service`
 as a systemd user service (`xrdp-fit`, restart-on-failure) on AM5/VM.
 The watcher polls `_NET_WORKAREA` every 2 s and clamps any normal window
 extending outside it back inside (maximized/panel/iconic windows are
-left to the WM). This is the permanent auto-fit for size switches:
-apps keep saved desktop-era bounds (e.g. Chrome restoring to
-1664x937), the WM clamps maximized windows, and the watcher refits
-restored ones within 2 s of the RandR resize — no per-app config.
+left to the WM). Retained as a guard for apps with saved oversized
+bounds (e.g. Chrome restoring to 1664x937) even though the profile's
+fixed 1600x900 guest resolution no longer drives RandR size switches.
 Log: `~/.local/share/xrdp-fit/fit.log`. On AM5 the script also strips
 saved `Resolution=` entries (1920x1200) from Xfce's `displays.xml`
 (backed up alongside as `.bak-remmina-rdp-*`) so `xfsettingsd` stops
-reimposing the old size; the RDP client remains the only size driver.
+reimposing the old size.
 No `xrdp.ini` changes are needed (`allow_multimon`, bitmap cache/
 compression, bulk compression and `max_bpp=32` are already set).
 

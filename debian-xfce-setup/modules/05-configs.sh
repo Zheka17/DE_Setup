@@ -51,6 +51,12 @@ for f in xfwm4.xml xfce4-power-manager.xml xfce4-panel.xml keyboard-layout.xml \
     "$XFCONF_DST/$f"
 done
 
+echo "==> [05] Deploying Remmina RDP profiles (wgAM5/wgVM, colordepth=64, fixed 1600x900 guest resolution)..."
+install -Dm644 "$SCRIPT_DIR/configs/home/.local/share/remmina/group_rdp_wgam5_10-0-0-1.remmina" \
+  "$TARGET_HOME/.local/share/remmina/group_rdp_wgam5_10-0-0-1.remmina"
+install -Dm644 "$SCRIPT_DIR/configs/home/.local/share/remmina/group_rdp_wgvm_10-88-0-1.remmina" \
+  "$TARGET_HOME/.local/share/remmina/group_rdp_wgvm_10-88-0-1.remmina"
+
 echo "==> [05] Deploying XFCE panel launchers (panel-2 dock: htop, terminal, files, Chrome, Remmina, OnlyOffice, settings, OpenCode)..."
 PANEL_DST="$TARGET_HOME/.config/xfce4/panel"
 install -d "$PANEL_DST"
